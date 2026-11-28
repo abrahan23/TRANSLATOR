@@ -62,9 +62,13 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
    avisa arriba y recuerda que se transcribe en este ordenador y no se envía a ningún sitio.
 5. La vista sigue al texto nuevo. Si subes a releer, deja de moverse y aparece el botón «Ir al
    texto más reciente» para volver al final.
-6. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
+6. Si el ordenador no puede transcribir al ritmo de la llamada (más de 3 segundos de retraso durante
+   10 segundos seguidos), el panel lo avisa y, con Small o Medium, sugiere un tamaño más pequeño. La
+   transcripción no se detiene por eso. En «Diagnóstico» se puede consultar el retardo de la
+   captura: es una estimación de lo que tarda el motor, y el retardo real de cada palabra es mayor.
+7. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
    separado por una línea.
-7. «Limpiar» quita todo el texto del panel. Solo se puede pulsar con la transcripción detenida.
+8. «Limpiar» quita todo el texto del panel. Solo se puede pulsar con la transcripción detenida.
 
 El clic en el icono es lo que da permiso a la extensión sobre esa pestaña: si quieres transcribir
 otra, haz clic en el icono estando en ella. Si la pestaña pasa a otro sitio web antes de pulsar
@@ -159,7 +163,7 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `src/engine/` | Interfaz del motor de transcripción, adaptador de Moonshine y lectura de la frase de calentamiento. Las pruebas del adaptador usan eventos reales de Moonshine guardados en `recorded-run.json`. |
 | `src/audio/` | Captura del audio de la pestaña y captura única: el bloqueo que el panel toma al pulsar «Iniciar», y cómo saben los ajustes y los demás paneles si hay una captura en marcha. |
 | `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. |
-| `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista) y avisos de la captura: por qué no se puede empezar y por qué ha terminado. |
+| `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado) y estimación del retardo, con el aviso de que el ordenador no da abasto. |
 | `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. |
 | `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |

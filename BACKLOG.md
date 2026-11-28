@@ -872,3 +872,58 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     mueve cada vez que el botón aparece o desaparece.
   - **C. Hacerlo más pequeño** (una flecha en una esquina): tapa menos y se entiende peor.
 - **Cuándo retomarla:** si molesta al validar con llamadas reales.
+
+### BL-67 — El retardo que enseña el panel se queda corto
+
+- **Estado:** Pendiente. Hecho como fija el diseño (D11); lo que se ha visto es cuánto se queda corto.
+- **Qué se ha visto** (2026-11-28, `docs/medicion.md`, 4.4): con Tiny, el detalle de diagnóstico dice 0,1 s de
+  retardo habitual. Medido palabra a palabra con el audio de referencia (tarea 1.8), son 0,60 s. La
+  estimación cuenta lo que tarda el motor en procesar el audio que ya tiene; no cuenta la espera hasta su
+  siguiente pasada, ni lo que el modelo tarda en escribir una palabra ya oída, ni lo que Chrome tarda en
+  entregar el audio. Para el aviso de que el ordenador no da abasto sí sirve.
+- **Opciones:**
+  - **A. Dejarlo,** diciendo en el panel lo que es (ya lo dice). Sin trabajo. El retardo real se sigue
+    midiendo aparte, con el audio de referencia.
+  - **B. Contar también la espera entre pasadas:** medir desde el audio más antiguo que cubre cada texto, no
+    desde el más nuevo. Sube la cifra unos 0,25 s con Tiny; sigue quedándose corta y hay que tratar aparte
+    los silencios. Cambia una frase de D11.
+  - **C. Sumar una corrección medida** con el audio de referencia para cada tamaño. La cifra se parecería a
+    la real en este ordenador y sería inventada en otro.
+  - **D. Pedir a Moonshine el instante de cada palabra:** daría el retardo real en cualquier llamada. Exige
+    un fichero más por modelo (32,5 MB con Tiny) y no está comprobado que la versión 0.1.6 lo dé así.
+- **Cuándo retomarla:** en la tarea 5.2, que mide la diferencia con los tres tamaños.
+
+### BL-68 — Con el motor parado del todo, la captura termina aunque solo sea que el ordenador no da abasto
+
+- **Estado:** Pendiente. Las dos reglas hacen lo que dice el diseño; lo que se ha visto es cómo se juntan.
+- **Qué se ha visto** (2026-11-28, `docs/qa-manual.md`): con el procesador tan ocupado que el motor no avanza
+  nada, el aviso de que el ordenador no da abasto sale a los 13 s y, 7 s después, la captura termina con «El
+  motor de transcripción ha fallado». Es la regla de los 15 segundos sin que el motor complete nada (D2). La
+  spec pide que por no dar abasto la captura no termine. Con un motor lento que sí avanza, no termina.
+- **Por qué:** un motor que no completa nada en 15 segundos no se distingue de uno caído.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Hace falta una carga extrema; el texto se conserva e «Iniciar» vuelve a
+    empezar.
+  - **B. Subir el límite** de 15 segundos (a 30 o a 60): menos finales por saturación, y un motor caído de
+    verdad tarda más en decirse.
+  - **C. Distinguir los dos casos:** preguntar al worker si sigue vivo antes de darlo por caído. Si
+    contesta, la captura sigue con el aviso. Más piezas, y sin comprobar que un worker saturado conteste.
+- **Cuándo retomarla:** en la tarea 4.5, que recorre el fallo del motor.
+
+### BL-69 — El servidor de Moonshine deja de aceptar conexiones desde esta red algunas tardes
+
+- **Estado:** Pendiente. Sin causa conocida.
+- **Qué se ha visto:** `download.moonshine.ai` no aceptó conexiones desde la red de la prueba el domingo
+  2026-11-22 de las 14:41 a las 17:46 como mínimo, y el sábado 2026-11-28 de las 19:35 a las 20:08 como
+  mínimo. Las dos veces respondían con normalidad otros sitios. El 28 falló también yendo a su dirección ya
+  resuelta, que es de Cloudflare. Mientras dura, quien no tenga el modelo guardado no puede empezar: el panel
+  lo dice a los 30 s y ofrece «Reintentar». Quien ya lo tiene no lo nota.
+- **Sin comprobar:** si es el servidor, el operador de esta red u otra cosa. Las dos veces fue en fin de
+  semana por la tarde; puede ser casualidad.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Se reintenta más tarde.
+  - **B. Llevar Tiny dentro de la extensión** (BL-42): el tamaño por defecto deja de depender del servidor.
+    La extensión pesa 51 MB más.
+  - **C. Servir los modelos también desde otro sitio** y probar el segundo si el primero no contesta. Hay
+    que mantener ese sitio y revisar la licencia de los modelos.
+- **Cuándo retomarla:** antes de repartir la extensión a otras personas, junto con BL-42.

@@ -120,6 +120,25 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* El ordenador no da abasto: es un aviso, la captura sigue. */
+.overload {
+  color: var(--capturing);
+}
+
+/* Detalle de diagnóstico: cerrado mientras no se abra. */
+.diagnostics {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.diagnostics summary {
+  cursor: pointer;
+}
+
+.panel-header .diagnostics p {
+  margin: 4px 0 0;
+}
+
 /* El aviso de captura dice además dónde se transcribe; esa parte va sin resaltar. */
 .capturing-where {
   color: var(--muted);

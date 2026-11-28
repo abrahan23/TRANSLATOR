@@ -4,8 +4,9 @@ Escenarios de las specs comprobados en un Chrome de verdad, con su resultado y s
 los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y en el panel (tarea 4.2), los
 de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y
 sobre el aviso de captura (tarea 4.3), y los de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1),
-el aviso de solo inglés y la vista que sigue al texto (tarea 4.3). Los demás se añaden en la tarea 4.7. Lo
-que no se ha podido recorrer está dicho.
+el aviso de solo inglés y la vista que sigue al texto (tarea 4.3), y el retardo a la vista y el aviso de
+que el ordenador no da abasto (tarea 4.4). Los demás se añaden en la tarea 4.7. Lo que no se ha podido
+recorrer está dicho.
 
 ## Cómo se ha recorrido
 
@@ -39,7 +40,12 @@ que no se ha podido recorrer está dicho.
   prueba entre las 14:41 y las 17:46, como mínimo; otros sitios sí respondían. No se sabe si era el servidor
   o esa red. Ese día se midió qué ocurre cuando el servidor no contesta. El 2026-11-23 volvió a contestar y,
   entre las 10:08 y las 10:21, se recorrieron los escenarios en los que la descarga avanza: con el servidor
-  real y partiendo de un perfil vacío.
+  real y partiendo de un perfil vacío. Volvió a pasar el 2026-11-28, de las 19:35 a las 20:08 como mínimo:
+  el servidor no aceptaba conexiones, ni siquiera yendo a su dirección ya resuelta, mientras otros sitios
+  respondían con normalidad. Por eso la tarea 4.4 no se ha recorrido con el tamaño Medium (BL-69).
+- **Procesador ocupado** (tarea 4.4). Para que el motor no dé abasto se abre, en el Chrome de la prueba,
+  una pestaña con hilos que no hacen nada útil: compiten con el motor de igual a igual. Ocupar el procesador
+  con procesos de fuera de Chrome no basta en este ordenador: macOS da prioridad a Chrome.
 - **Descarga frenada.** Para que dé tiempo a verla, la velocidad se limita con las herramientas de Chrome
   (entre 0,5 y 6 MB/s, según el caso).
 - **Parada a mitad de un fichero.** Ni el modo sin conexión ni el límite de velocidad de Chrome dejan una
@@ -128,7 +134,7 @@ Chrome 157.0.8103.80, después de añadir el límite de 30 segundos (tarea 2.5).
 |---|---|---|
 | El servidor de descarga no contesta, en los ajustes | Cumple | La fila está **30 s** en «Descargando: 0 de 51 MB», con «Cancelar». A los 30 s pasa a «Descarga no completada», con «Reintentar» y el texto de falta de conexión con el servidor. «Reintentar» termina igual, otros 30 s después. Antes del límite eran 150 s, lo que espera Chrome antes de rendirse. Repetido el 2026-11-23 con el servidor disponible y la red limitada a 1 byte por segundo, que deja una petición sin respuesta: igual, a los 30 s. |
 | «Cancelar» durante esa espera | Correcto | La fila vuelve a «Pendiente de descarga» al instante, y sigue así pasado el límite: no aparece ningún fallo después. No queda nada guardado ni ningún bloqueo tomado. |
-| El servidor de descarga no contesta, en el panel | Cumple (2026-11-27) | Con la red limitada a 1 byte por segundo, que deja la petición sin respuesta: el panel está **30,0 s** en «Descargando el modelo de voz: 35 de 51 MB», con «Cancelar»; después dice el texto de falta de conexión con el servidor y ofrece «Reintentar». No queda nada en marcha ni se guarda nada más. Antes de la tarea 4.2 el panel descargaba por su cuenta, sin este límite: 76 s en «Preparando…» y un error de Chrome sin pulir. |
+| El servidor de descarga no contesta, en el panel | Cumple (2026-11-27) | Con la red limitada a 1 byte por segundo, que deja la petición sin respuesta: el panel está **30,0 s** en «Descargando el modelo de voz: 35 de 51 MB», con «Cancelar»; después dice el texto de falta de conexión con el servidor y ofrece «Reintentar». No queda nada en marcha ni se guarda nada más. Antes de la tarea 4.2 el panel descargaba por su cuenta, sin este límite: 76 s en «Preparando…» y un error de Chrome sin pulir. Visto además en un caso real el 2026-11-28, con el servidor sin aceptar conexiones: 30,0 s en «Descargando el modelo de voz…», el mismo texto y «Reintentar». |
 | Los datos dejan de llegar a mitad de un fichero | Cumple (2026-11-23) | Con la red limitada a 0,5 MB/s, a los 37 de 51 MB (a mitad del cuarto fichero) se pausa el proceso de red del Chrome de la prueba. La fila sigue en «Descargando: 37 de 51 MB», con «Cancelar», durante **30,0 s**; después pasa a «Descarga no completada», con «Reintentar» y «La descarga del modelo de voz no se ha completado: se ha cortado antes de terminar.» La petición queda cancelada, el fichero a medias no se guarda y no queda ningún bloqueo tomado. |
 | Una descarga lenta que sigue avanzando no falla | Cumple (2026-11-23) | Con la red limitada a 60 kB/s durante 80 s: la fila avanza un megabyte cada 17 s (de 35 a 40 de 51 MB) y no falla; «Cancelar» responde al instante. Con 300 bytes por segundo durante 100 s (llegan 1 500 bytes cada 5 s): tampoco falla. |
 
@@ -245,17 +251,35 @@ del panel. Las medidas están en `docs/medicion.md` (4.3).
 | Fuera de la spec: panel estrecho | Correcto | El botón cabe a 360 y a 320 px y la página no se sale de ancho. |
 | Aspecto del texto provisional | Cumple | Cursiva y gris, frente a letra normal en el definitivo. Ya estaba visto en la tarea 4.1. |
 
+## Retardo a la vista y aviso de que el ordenador no da abasto
+
+Recorrido el 2026-11-28 con Chrome 158.0.8127.37, sin descargar nada: Tiny y Small ya estaban guardados.
+Son los escenarios de la tarea 4.4. El panel tiene un detalle «Diagnóstico», cerrado mientras no se abra,
+que el script abre y lee una vez por segundo. Las medidas están en `docs/medicion.md` (4.4).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| Consulta del retardo durante una captura | Cumple, con un matiz | Con Tiny y voz en la pestaña, el detalle dice «Retardo habitual: 0,1 s. Peor: 0,6 s.» y las cifras cambian mientras dura la captura (seis textos distintos en 40 s). El peor no baja nunca. Matiz: la cifra es una estimación de lo que tarda el motor y se queda corta; medido palabra a palabra, el retardo habitual con Tiny es de 0,6 s (BL-67). El propio detalle lo avisa: «Es una estimación: cuenta lo que tarda el motor. El retardo real de cada palabra es mayor.» |
+| La transcripción se queda atrás con un tamaño grande | Cumple con Small; **con Medium, pendiente** | Con Small y 32 hilos ocupando el procesador: el retardo pasa de 3 s a los 4 s y, a los 13,5 s, el panel dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso. En los ajustes puedes elegir un tamaño de modelo más pequeño.» La captura continúa: el panel sigue en «Transcribiendo», con su aviso de captura, y el tamaño elegido sigue siendo Small. Medium no se ha podido descargar: el servidor no aceptaba conexiones (ver arriba). Sigue el mismo camino que Small. |
+| La transcripción se queda atrás con Tiny | Cumple | Con Tiny y 48 hilos. Tiny aguanta más: el retardo habitual sube poco a poco hasta 1,5 s y el aviso tarda 57,7 s en salir (20,2 s en una pasada anterior). Dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso.», sin sugerir otro tamaño. La captura continúa. |
+| El retardo vuelve a la normalidad | Cumple | Con Small, al cerrar la pestaña que ocupaba el procesador, el motor se pone al día y el aviso se retira 9,1 s después, con la captura todavía en marcha; ha seguido llegando texto. Con Tiny, 1,1 s después de quitar la carga; en la pasada anterior se había retirado solo, con el procesador todavía ocupado, en cuanto el retardo bajó de 3 s. |
+| Fuera de la spec: el detalle antes y después de una captura | Correcto | Antes de capturar: «Retardo: sin medir todavía.» Al detener, las cifras de la captura se quedan a la vista y ya no cambian. Una captura nueva empieza de cero: «Retardo habitual: sin texto todavía.» hasta que llega texto. |
+| Fuera de la spec: el motor se queda parado del todo | **La captura termina** | Con 64 hilos, Small no avanza nada. El aviso sale a los 12,9 s y, 7 s después, la captura termina con «El motor de transcripción ha fallado. El texto se conserva; pulsa «Iniciar» para seguir.» Es la regla de los 15 segundos sin que el motor complete nada (D2): un motor parado del todo no se distingue de uno caído. No queda nada en marcha y el texto se conserva. Anotado en el BACKLOG (BL-68). |
+| Fuera de la spec: procesador ocupado desde fuera de Chrome | No llega a avisar | Con 16 y con 48 procesos ocupando el procesador durante tres minutos, Small sigue al ritmo de la llamada en este ordenador: retardo habitual de 0,5 s y peor de 2,0 s. No sale el aviso, que es lo correcto. |
+
 ## Pendiente
 
-1. De la tarea 4.2, sin recorrer en Chrome: el tamaño Medium; la falta de espacio y el servidor que responde
+1. De la tarea 4.4: forzar el aviso con el tamaño Medium, cuando el servidor del modelo vuelva a contestar.
+   Hasta entonces la tarea no está marcada.
+2. De la tarea 4.2, sin recorrer en Chrome: el tamaño Medium; la falta de espacio y el servidor que responde
    con un error; cerrar el panel a mitad de una descarga; y el panel y los ajustes esperando la misma
    descarga cuando esta falla.
-2. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
-3. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
+3. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
+4. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
    panel con su X durante una captura y la tienda de extensiones como página protegida.
-4. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión» y «Transcribir sin conexión». Están vistos con
+5. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión» y «Transcribir sin conexión». Están vistos con
    el modo sin conexión de Chrome.
-5. Con la tarea 4.5: que el motor falle a mitad de una captura. Se vio en la tarea 3.1 (`docs/medicion.md`)
+6. Con la tarea 4.5: que el motor falle a mitad de una captura. Se vio en la tarea 3.1 (`docs/medicion.md`)
    y el mensaje no ha cambiado, pero no se ha repetido desde entonces.
-6. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
+7. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
    rueda del ratón está vista con el Chrome sin ventana.

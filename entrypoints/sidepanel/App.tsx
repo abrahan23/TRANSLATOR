@@ -4,9 +4,11 @@ import { holdCaptureLock, watchCapture, type CaptureWatch } from '@/src/audio/ca
 import { startTabCapture } from '@/src/audio/tab-capture';
 import { createWordLog } from '@/src/dev/word-log';
 import { createMoonshineEngine } from '@/src/engine/moonshine/adapter';
+import type { ModelSize, TranscriptionEngine } from '@/src/engine/types';
 import { loadWarmUp } from '@/src/engine/warm-up';
 import { createSharedModelStore } from '@/src/model/shared';
 import { whyCaptureEnded } from '@/src/panel/capture-text';
+import { createDelayMonitor, delayText, noDelay, overloadText } from '@/src/panel/delay';
 import {
   canClear,
   initialPanel,
@@ -69,24 +71,47 @@ export default function App() {
   // vale en cada momento; `following` es su copia para pintar el control de volver al final.
   const followText = useRef(true);
   const [following, setFollowing] = useState(true);
+  // El retardo de la captura (design.md, D11): lo que enseña el diagnóstico y lo que dispara el aviso de
+  // que el ordenador no da abasto. Necesita el motor de la captura y el tamaño con que transcribe.
+  const [delay, setDelay] = useState(noDelay);
+  const engine = useRef<TranscriptionEngine | null>(null);
+  const captureSize = useRef<ModelSize>('tiny');
+  const [delayMonitor] = useState(() =>
+    createDelayMonitor(setDelay, {
+      now: () => performance.now(),
+      pendingSeconds: () => engine.current?.pendingSeconds() ?? 0,
+    }),
+  );
   // Lo que pasa entre «Iniciar» y el fin (design.md, D5): descarga si falta, motor y captura.
   const [sequence] = useState(() =>
     createStartSequence({
       dispatch(event) {
         // Con cada captura nueva, la vista vuelve al final y sigue otra vez al texto.
         if (event.type === 'capture-started') goToLatest();
+        if (event.type === 'text') delayMonitor.text([...event.final, ...event.provisional]);
+        if (event.type === 'stop' || event.type === 'ended') delayMonitor.end();
         dispatch(event);
       },
-      chosenSize: () => readModelSize(),
+      chosenSize: async () => (captureSize.current = await readModelSize()),
       models: store,
       createEngine: () =>
-        createMoonshineEngine({
+        (engine.current = createMoonshineEngine({
           baseUrl: MOONSHINE_URL,
           warmUp: () => loadWarmUp(WARM_UP_URL),
           updateIntervalSec: wordLog ? testUpdateInterval() : undefined,
-        }),
+        })),
       holdCaptureLock: () => holdCaptureLock(),
-      startTabCapture,
+      startTabCapture(tabId, handlers) {
+        // Las cuentas del retardo empiezan de cero con cada captura, y ven llegar cada bloque de audio.
+        delayMonitor.reset();
+        return startTabCapture(tabId, {
+          ...handlers,
+          onSamples(samples) {
+            delayMonitor.audio(samples.length);
+            handlers.onSamples(samples);
+          },
+        });
+      },
       whyCaptureEnded: (tabId) => whyCaptureEnded(tabId),
       holdTarget: () => targetTracker.current?.hold(),
       releaseTarget: () => targetTracker.current?.release(),
@@ -208,6 +233,11 @@ export default function App() {
             <span className="capturing-where">Se transcribe en este ordenador y no se envía a ningún sitio.</span>
           </p>
         )}
+        {status === 'transcribing' && delay.overloaded && (
+          <p className="overload" role="status">
+            {overloadText(captureSize.current)}
+          </p>
+        )}
         {otherCapture && (
           <p className="other-capture" role="status">
             Ya hay una transcripción en marcha en otra ventana. Para empezar aquí, detenla primero.
@@ -238,6 +268,13 @@ export default function App() {
             </button>
           </p>
         )}
+        <details className="diagnostics">
+          <summary>Diagnóstico</summary>
+          <p className="delay">{delayText(delay)}</p>
+          <p className="delay-note">
+            Es una estimación: cuenta lo que tarda el motor. El retardo real de cada palabra es mayor.
+          </p>
+        </details>
       </header>
       <div className="transcript-area">
         <section className="transcript" ref={textBox} onScroll={onScroll}>

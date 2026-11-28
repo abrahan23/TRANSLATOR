@@ -649,6 +649,58 @@ Matices:
 - Sin recorrer: desplazarse con el teclado o arrastrando la barra, en un Chrome con ventana. Todo es con la
   versión normal; la de desarrollo no se ha pasado por Chrome en esta tarea.
 
+## 4.4 — El retardo a la vista
+
+Fecha: 2026-11-28. Chrome 158.0.8127.37 sin ventana y la extensión compilada, con Tiny y Small ya guardados.
+No se descarga nada. Los escenarios, uno a uno, están en `docs/qa-manual.md`.
+
+| Pasada | Comprobaciones cumplidas |
+|---|---|
+| Captura normal con Tiny: el detalle antes, durante y después, y en una captura nueva | 13 de 13 |
+| Small con 32 hilos ocupando el procesador | 11 de 11 |
+| Tiny con 48 hilos | 11 de 11 |
+| Tareas 3.4, 4.1 y 4.3, repetidas con el panel nuevo | 51 de 51, 38 de 38 y 33 de 33 |
+
+| Qué se mira | Resultado |
+|---|---|
+| Retardo que enseña el detalle, captura normal | Tiny: habitual 0,1 s (entre 0,1 y 0,3 según el momento), peor 0,5 o 0,6 s. Small: habitual 0,2 s, peor 0,5 s. |
+| Lo mismo, medido palabra a palabra (tarea 1.8, Tiny) | Mediana 0,60 s; percentil 90, entre 1,04 y 1,16 s |
+| Antes de capturar, y al empezar una captura | «Retardo: sin medir todavía.» y «Retardo habitual: sin texto todavía.» |
+| Small con 32 hilos: cuándo sale el aviso | El retardo pasa de 3 s a los 4 s de ocupar el procesador; el aviso sale a los 13,5 s |
+| Con el aviso a la vista, 8 s más de carga | Sigue en «Transcribiendo»; el peor retardo sube de 13,5 a 16,8 s |
+| Al quitar la carga | El aviso se retira a los 9,1 s. Vuelve a llegar texto (de 88 a 464 letras en toda la pasada). |
+| Tiny con 48 hilos | Aviso a los 57,7 s, sin sugerir tamaño, con el retardo habitual en 1,5 s. Se retira 1,1 s después de quitar la carga. En una pasada anterior: aviso a los 20,2 s, retirado solo con la carga puesta, al bajar el retardo de 3 s. |
+| Small con 64 hilos, mantenidos | Aviso a los 12,9 s; a los 7 s, «El motor de transcripción ha fallado…» y fin de la captura. Nada en marcha. |
+| Small con 16 y con 48 procesos de fuera de Chrome, 3 minutos | Sin aviso: habitual 0,5 s, peor 1,8 y 2,0 s |
+
+Matices:
+
+- **La cifra del detalle se queda corta, y ya se sabe cuánto.** Con Tiny dice 0,1 s de retardo habitual; la
+  medición palabra a palabra da 0,60 s. La estimación cuenta lo que tarda el motor en procesar el audio que
+  ya tiene. No cuenta la espera hasta la siguiente pasada del motor (cada 0,5 s), ni lo que el modelo tarda
+  en escribir una palabra cuyo audio ya ha oído, ni lo que Chrome tarda en entregar el audio. Es lo que fija
+  el diseño (D11), que ya avisaba de que se quedaría corta. Sirve para ver que el motor se retrasa, que es lo
+  que dispara el aviso; no sirve como retardo real. El detalle lo dice y queda anotado en BL-67. La
+  diferencia con los tres tamaños se mide en la tarea 5.2.
+- **Cómo se ha forzado el aviso.** Este ordenador aguanta Small con el procesador ocupado por procesos de
+  fuera de Chrome. Lo que sí deja atrás al motor son hilos ocupados dentro del propio Chrome de la prueba, que
+  compiten con él de igual a igual. También se probó a bajar la prioridad de los procesos de ese Chrome
+  (`taskpolicy`): frena también la página que mide, el retardo va a saltos (hasta 12,8 s) y no llega a
+  estar 10 s seguidos por encima de 3.
+- **Con el motor parado del todo, la captura termina por fallo del motor** a los 15 s (D2), unos segundos
+  después del aviso de que el ordenador no da abasto. Pasó sin buscarlo en una de dos pasadas con 48 hilos y
+  se repitió a propósito con 64. Anotado en BL-68.
+- **Sin recorrer con Medium.** El 2026-11-28 el servidor del modelo dejó de aceptar conexiones desde esta red
+  (BL-69) antes de poder descargarlo. De paso se vio en un caso real el límite de 30 s del panel.
+- Una actualización de texto tardía vale como retardo durante 5 s si no llega otra. Es una concreción de la
+  regla de D11, para que un texto tardío seguido de silencio no dispare el aviso. El valor es una elección.
+- El panel se pone al día una vez por segundo, no con cada texto.
+- Pruebas automáticas: 44 en `src/panel/delay.test.ts`, con el reloj y los temporizadores simulados. Para
+  comprobar que detectan errores se cambió el código de 80 formas distintas, una cada vez. A la primera, 74
+  de 81 hicieron fallar alguna prueba; de las 7 restantes, una estaba mal planteada y otra señalaba una
+  línea que sobraba y se quitó. Con las pruebas ajustadas, las 80. El cableado del panel no tiene pruebas
+  automáticas: es lo recorrido en Chrome.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el
