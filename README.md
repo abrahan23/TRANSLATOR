@@ -81,6 +81,10 @@ La transcripción termina al pulsar «Detener», al cerrar el panel o al cerrar 
 la pestaña, el panel lo dice y conserva el texto. Si la pestaña pasa a otra página, la transcripción
 sigue.
 
+Si el motor de transcripción deja de funcionar, el panel lo nota a los 15 segundos: termina la
+transcripción, conserva el texto y lo dice. No se reintenta solo: «Iniciar» la vuelve a empezar, con
+el texto nuevo debajo del anterior.
+
 Solo puede haber una transcripción en marcha a la vez. Si ya hay una en otra ventana, el panel lo
 dice y no ofrece «Iniciar» hasta que se detenga.
 

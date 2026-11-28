@@ -908,13 +908,17 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     verdad tarda más en decirse.
   - **C. Distinguir los dos casos:** preguntar al worker si sigue vivo antes de darlo por caído. Si
     contesta, la captura sigue con el aviso. Más piezas, y sin comprobar que un worker saturado conteste.
-- **Cuándo retomarla:** en la tarea 4.5, que recorre el fallo del motor.
+- **Retomada en la tarea 4.5** (2026-11-28): con el worker terminado a mano, el panel da el motor por caído
+  a los 15,2 s, como fija el diseño. El mismo cruce se ve también ahí: entre 0,3 y 1,3 s antes del fallo
+  sale el aviso de que el ordenador no da abasto, porque un motor muerto acumula audio sin recoger. Sigue
+  pendiente de decisión; la recomendación es A.
+- **Cuándo retomarla:** si en la llamada real de la tarea 5.4 la captura termina por saturación.
 
 ### BL-69 — El servidor de Moonshine deja de aceptar conexiones desde esta red algunas tardes
 
 - **Estado:** Pendiente. Sin causa conocida.
 - **Qué se ha visto:** `download.moonshine.ai` no aceptó conexiones desde la red de la prueba el domingo
-  2026-11-22 de las 14:41 a las 17:46 como mínimo, y el sábado 2026-11-28 de las 19:35 a las 20:08 como
+  2026-11-22 de las 14:41 a las 17:46 como mínimo, y el sábado 2026-11-28 de las 19:35 a las 21:33 como
   mínimo. Las dos veces respondían con normalidad otros sitios. El 28 falló también yendo a su dirección ya
   resuelta, que es de Cloudflare. Mientras dura, quien no tenga el modelo guardado no puede empezar: el panel
   lo dice a los 30 s y ofrece «Reintentar». Quien ya lo tiene no lo nota.
@@ -927,3 +931,21 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   - **C. Servir los modelos también desde otro sitio** y probar el segundo si el primero no contesta. Hay
     que mantener ese sitio y revisar la licencia de los modelos.
 - **Cuándo retomarla:** antes de repartir la extensión a otras personas, junto con BL-42.
+
+### BL-70 — Con el motor muerto, «Detener» tarda 15 segundos
+
+- **Estado:** Pendiente.
+- **Qué se ha visto** (2026-11-28, tarea 4.5, `docs/qa-manual.md`): con el worker del motor terminado y
+  antes de que el panel lo note, «Detener» corta el audio en menos de un segundo, pero el panel se queda
+  15,1 s en «Deteniendo…», con el botón desactivado y el bloqueo de captura tomado. Después queda listo
+  sin ningún aviso y con el texto conservado.
+- **Por qué:** el panel espera a que el motor conteste a la orden de detener, y un worker muerto no
+  contesta. El límite de esa espera son los mismos 15 segundos de las demás llamadas al worker (D2).
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Hace falta que el motor muera y que el usuario pulse «Detener» en los 15
+    segundos siguientes; no se pierde texto.
+  - **B. Un límite más corto solo para la orden de detener** (2 o 3 segundos). El panel queda listo
+    enseguida. Un motor lento, que sí iba a contestar, puede perder la última frase abierta.
+  - **C. Dar el panel por listo en el acto** y dejar que el motor se cierre por detrás. Lo más rápido para
+    el usuario; hay que cuidar que una captura nueva no se cruce con el cierre de la anterior.
+- **Cuándo retomarla:** si aparece en uso real, o al revisar el límite de 15 segundos (BL-68).

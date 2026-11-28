@@ -4,16 +4,16 @@ Escenarios de las specs comprobados en un Chrome de verdad, con su resultado y s
 los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y en el panel (tarea 4.2), los
 de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y
 sobre el aviso de captura (tarea 4.3), y los de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1),
-el aviso de solo inglés y la vista que sigue al texto (tarea 4.3), y el retardo a la vista y el aviso de
-que el ordenador no da abasto (tarea 4.4). Los demás se añaden en la tarea 4.7. Lo que no se ha podido
-recorrer está dicho.
+el aviso de solo inglés y la vista que sigue al texto (tarea 4.3), el retardo a la vista y el aviso de
+que el ordenador no da abasto (tarea 4.4), y el fallo del motor (tarea 4.5). Los demás se añaden en la
+tarea 4.7. Lo que no se ha podido recorrer está dicho.
 
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
   tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
-  mismo Chrome, y los de la 4.3, el 2026-11-28.
+  mismo Chrome, y los de la 4.3, la 4.4 y la 4.5, el 2026-11-28.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -40,12 +40,16 @@ recorrer está dicho.
   prueba entre las 14:41 y las 17:46, como mínimo; otros sitios sí respondían. No se sabe si era el servidor
   o esa red. Ese día se midió qué ocurre cuando el servidor no contesta. El 2026-11-23 volvió a contestar y,
   entre las 10:08 y las 10:21, se recorrieron los escenarios en los que la descarga avanza: con el servidor
-  real y partiendo de un perfil vacío. Volvió a pasar el 2026-11-28, de las 19:35 a las 20:08 como mínimo:
+  real y partiendo de un perfil vacío. Volvió a pasar el 2026-11-28, de las 19:35 a las 21:33 como mínimo:
   el servidor no aceptaba conexiones, ni siquiera yendo a su dirección ya resuelta, mientras otros sitios
   respondían con normalidad. Por eso la tarea 4.4 no se ha recorrido con el tamaño Medium (BL-69).
 - **Procesador ocupado** (tarea 4.4). Para que el motor no dé abasto se abre, en el Chrome de la prueba,
   una pestaña con hilos que no hacen nada útil: compiten con el motor de igual a igual. Ocupar el procesador
   con procesos de fuera de Chrome no basta en este ordenador: macOS da prioridad a Chrome.
+- **Motor terminado a mano** (tarea 4.5). El script entra en el worker del motor por el protocolo de
+  depuración y ejecuta `self.close()`. Es lo que haría una persona en las herramientas de Chrome abiertas
+  sobre el panel: en la consola, elegir el contexto de `stt-worker.js` y escribir `close()`. Chrome cierra
+  el worker; la página del panel no recibe ningún error, solo deja de tener respuesta.
 - **Descarga frenada.** Para que dé tiempo a verla, la velocidad se limita con las herramientas de Chrome
   (entre 0,5 y 6 MB/s, según el caso).
 - **Parada a mitad de un fichero.** Ni el modo sin conexión ni el límite de velocidad de Chrome dejan una
@@ -267,6 +271,24 @@ que el script abre y lee una vez por segundo. Las medidas están en `docs/medici
 | Fuera de la spec: el motor se queda parado del todo | **La captura termina** | Con 64 hilos, Small no avanza nada. El aviso sale a los 12,9 s y, 7 s después, la captura termina con «El motor de transcripción ha fallado. El texto se conserva; pulsa «Iniciar» para seguir.» Es la regla de los 15 segundos sin que el motor complete nada (D2): un motor parado del todo no se distingue de uno caído. No queda nada en marcha y el texto se conserva. Anotado en el BACKLOG (BL-68). |
 | Fuera de la spec: procesador ocupado desde fuera de Chrome | No llega a avisar | Con 16 y con 48 procesos ocupando el procesador durante tres minutos, Small sigue al ritmo de la llamada en este ordenador: retardo habitual de 0,5 s y peor de 2,0 s. No sale el aviso, que es lo correcto. |
 
+## Fallo del motor de transcripción
+
+Recorrido el 2026-11-28 con Chrome 158.0.8127.37 y el Tiny ya guardado: no se descarga nada. Son los
+escenarios de la tarea 4.5. La pestaña reproduce voz en inglés y, con texto ya en pantalla y una frase
+todavía abierta, el script termina a mano el worker del motor. Dos pasadas, con los mismos resultados. Las
+medidas están en `docs/medicion.md` (4.5).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| El motor falla durante una captura | Cumple | Terminado el worker deja de llegar texto y el panel sigue en «Transcribiendo». A los 15,2 s lo da por caído: la captura termina (Chrome ya no da la pestaña por capturada y el bloqueo queda libre), el panel vuelve a ofrecer «Iniciar» y dice «El motor de transcripción ha fallado. El texto se conserva; pulsa «Iniciar» para seguir.» El texto definitivo no cambia y la frase que estaba abierta («Ah,») pasa a definitiva. La llamada sigue sonando en su pestaña. Siete segundos después todo sigue igual: no se reintenta solo. Matiz: justo antes del fallo (entre 0,3 y 1,3 s) sale el aviso de que el ordenador no da abasto (BL-68). |
+| Volver a iniciar tras un fallo | Cumple | «Iniciar» retira el aviso y vuelve a transcribir en 0,4 s, con un worker nuevo. El texto nuevo va debajo del anterior, que no cambia, separado por una línea discontinua con 12 px de espacio a cada lado. «Detener» deja después el panel listo, sin aviso y con los dos bloques. |
+| Fuera de la spec: el motor falla durante un silencio | Correcto | Con la llamada en pausa, el panel lo da por caído igual, a los 15,2 s: Chrome sigue entregando audio aunque sea silencio. Mismo aviso y texto conservado. |
+| Fuera de la spec: «Detener» con el motor ya muerto | **Tarda 15 segundos** | Pulsado «Detener» 3 s después de terminar el worker: un segundo más tarde la pestaña ya no está capturada, pero el panel se queda en «Deteniendo…», con el botón desactivado y el bloqueo tomado, 15,1 s. Es lo que espera a que el motor conteste. Después queda listo, sin ningún aviso, con el texto conservado y la frase abierta («Consciousness,») pasada a definitiva. Anotado en el BACKLOG (BL-70). |
+
+Sin recorrer en Chrome: las otras dos formas en que el motor se da por caído (Moonshine avisa de un error,
+o una llamada al worker devuelve un error). No se conoce forma de provocarlas a mano; tienen pruebas
+automáticas desde la tarea 3.1.
+
 ## Pendiente
 
 1. De la tarea 4.4: forzar el aviso con el tamaño Medium, cuando el servidor del modelo vuelva a contestar.
@@ -279,7 +301,7 @@ que el script abre y lee una vez por segundo. Las medidas están en `docs/medici
    panel con su X durante una captura y la tienda de extensiones como página protegida.
 5. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión» y «Transcribir sin conexión». Están vistos con
    el modo sin conexión de Chrome.
-6. Con la tarea 4.5: que el motor falle a mitad de una captura. Se vio en la tarea 3.1 (`docs/medicion.md`)
-   y el mensaje no ha cambiado, pero no se ha repetido desde entonces.
+6. En un Chrome con ventana: terminar el motor desde la consola de las herramientas de Chrome (tarea 4.5).
+   Está visto con el Chrome sin ventana.
 7. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
    rueda del ratón está vista con el Chrome sin ventana.

@@ -701,6 +701,48 @@ Matices:
   línea que sobraba y se quitó. Con las pruebas ajustadas, las 80. El cableado del panel no tiene pruebas
   automáticas: es lo recorrido en Chrome.
 
+## 4.5 — El fallo del motor
+
+Fecha: 2026-11-28. Chrome 158.0.8127.37 sin ventana y la extensión compilada, con Tiny ya guardado. No se
+descarga nada. El código es el de las tareas 3.1, 4.1 y 4.2: en esta tarea no cambia; se recorre en Chrome
+terminando a mano el worker del motor. Los escenarios, uno a uno, están en `docs/qa-manual.md`.
+
+| Pasada | Comprobaciones cumplidas |
+|---|---|
+| El worker muere durante una captura; volver a iniciar; «Detener» con el motor muerto; muerte en silencio | 20 de 20 |
+| La misma, repetida | 20 de 20 |
+
+| Qué se mira | Resultado |
+|---|---|
+| De terminar el worker a que el panel lo da por caído | 15,17 s las dos veces. Con la llamada en silencio, 15,16 y 15,15 s |
+| Mientras tanto | «Transcribiendo», sin texto nuevo. El peor retardo del detalle sube hasta 15,1 s |
+| Aviso de que el ordenador no da abasto | Sale entre 13,9 y 14,9 s después de terminar el worker: entre 0,3 y 1,3 s antes del fallo |
+| Al darlo por caído | Listo, con «Iniciar» y el aviso del fallo. Sin captura, sin bloqueo y sin worker. 7 s después, igual |
+| Texto | El definitivo no cambia; la frase abierta («Ah,») pasa a definitiva |
+| «Iniciar» tras el fallo | «Transcribiendo» a los 0,37 y 0,45 s, con un worker nuevo (la primera captura, 0,42 s) |
+| Separación entre los dos bloques | Línea discontinua de 1 px, con 12 px de margen y 12 px de relleno |
+| «Detener» 3 s después de terminar el worker | La pestaña deja de estar capturada en menos de 1 s; el panel sigue en «Deteniendo…» 15,1 s |
+
+Matices:
+
+- **Cómo se termina el worker.** Con `self.close()` ejecutado dentro del worker por el protocolo de
+  depuración. En la tarea 3.1 se terminó desde la página, con `terminate()`, en un laboratorio. Para la
+  página es lo mismo: ningún error y ninguna respuesta más.
+- **El aviso de que el ordenador no da abasto sale justo antes del fallo.** Un motor muerto acumula audio
+  sin recoger, que es lo que mide el retardo: a los 3 s pasa del límite y 10 s después sale el aviso. El
+  fallo llega a los 15 s. Las dos reglas hacen lo que dice el diseño; es el mismo cruce de BL-68.
+- **«Detener» con el motor muerto tarda 15 s.** El audio se corta en el acto, pero el panel espera a que el
+  motor conteste a la orden de detener, y un worker muerto no contesta: se queda en «Deteniendo…» hasta el
+  límite de 15 s. Luego queda listo sin decir nada, porque el fin lo pidió el usuario. Anotado en BL-70.
+- **El texto que se cierra al terminar cuenta como una actualización más del retardo.** Por eso, tras
+  «Detener» con el motor muerto, el detalle dice «Peor: 18,1 s»: es lo que tardó en cerrarse la frase.
+- **Sin recorrer en Chrome:** las otras dos formas de fallo (Moonshine avisa de un error, o una llamada al
+  worker devuelve un error). Solo tienen pruebas automáticas (tarea 3.1).
+- Pruebas automáticas: las del estado ya existían (tareas 4.1 y 4.2): el fin por fallo conserva el texto y
+  lo explica, la frase abierta pasa a definitiva y la captura siguiente va en un bloque aparte. Se añade
+  una, con tres casos: tras una captura que termina sola el botón vuelve a ser «Iniciar». Se comprobó que
+  detecta el error cambiando el código a propósito. Total: 500 pruebas unitarias.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

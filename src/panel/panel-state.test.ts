@@ -404,6 +404,14 @@ describe('botones', () => {
     expect(mainButton(state)).toEqual({ action: 'start', enabled: true });
   });
 
+  it.each<CaptureEnd>(['tab-closed', 'capture-lost', 'engine-failed'])(
+    'tras una captura que termina sola (%s) vuelve a ofrecer «Iniciar»',
+    (reason) => {
+      const state = after(...capturing, text([fragment('1', 'Good morning.')], []), ended({ reason }));
+      expect(mainButton(state)).toEqual({ action: 'start', enabled: true });
+    },
+  );
+
   it.each<DownloadFailure>(['unreachable', 'server', 'interrupted', 'storage'])(
     'tras una descarga que no se completa (%s) ofrece «Reintentar»',
     (failure) => {
