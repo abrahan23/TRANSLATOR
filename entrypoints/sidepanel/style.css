@@ -87,13 +87,15 @@ body {
   margin-top: 10px;
 }
 
-.controls button {
+.controls button,
+.redownload {
   padding: 6px 16px;
   font: inherit;
   cursor: pointer;
 }
 
-.controls button:disabled {
+.controls button:disabled,
+.redownload:disabled {
   cursor: default;
 }
 

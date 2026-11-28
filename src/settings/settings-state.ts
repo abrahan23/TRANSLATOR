@@ -9,8 +9,13 @@ import type { DownloadFailure, DownloadProgress, DownloadResult } from '@/src/mo
 const MEGABYTE = 1_000_000;
 const megabytes = (bytes: number) => Math.round(bytes / MEGABYTE);
 
-/** Una descarga pedida desde esta página: en marcha, o que no se ha completado. */
-export type DownloadState = { status: 'running'; megabytes: number } | { status: 'failed'; reason: DownloadFailure };
+/**
+ * Una descarga pedida desde esta página: en marcha, o que no se ha completado. Mientras no llega su
+ * primer aviso de progreso, que dice cuánto hay ya guardado, no se sabe cuánto lleva.
+ */
+export type DownloadState =
+  | { status: 'running'; megabytes: number | null }
+  | { status: 'failed'; reason: DownloadFailure };
 
 export interface SettingsState {
   /** El tamaño elegido. `null` hasta que se lee lo guardado. */
@@ -57,7 +62,7 @@ export function reduceSettings(state: SettingsState, event: SettingsEvent): Sett
       return { ...state, capturing: event.active };
 
     case 'download-started':
-      return { ...state, downloads: { ...state.downloads, [event.size]: { status: 'running', megabytes: 0 } } };
+      return { ...state, downloads: { ...state.downloads, [event.size]: { status: 'running', megabytes: null } } };
 
     case 'download-progress':
       if (state.downloads[event.size]?.status !== 'running') return state;
@@ -106,7 +111,8 @@ function sizeRow(state: SettingsState, size: ModelSize): SizeRow {
   const row = { size, name: NAMES[size], megabytes: total, chosen, failure: null };
 
   if (download?.status === 'running') {
-    return { ...row, status: `Descargando: ${download.megabytes} de ${total} MB`, action: 'cancel' };
+    const status = download.megabytes === null ? 'Descargando…' : `Descargando: ${download.megabytes} de ${total} MB`;
+    return { ...row, status, action: 'cancel' };
   }
   if (download?.status === 'failed') {
     return { ...row, status: 'Descarga no completada', action: 'retry', failure: failureText(download.reason) };

@@ -464,13 +464,14 @@ Chrome 157) con audio sintético.
 
 ### BL-50 — Límite de tiempo en la carga del motor
 
-- **Estado:** Pendiente. Detectado en la tarea 3.1 (2026-11-22).
-- **Qué es:** las órdenes al worker de Moonshine se dan por fallidas si no reciben respuesta en 15 segundos,
-  menos la carga del modelo. Hoy esa carga incluye la descarga, que puede tardar más, así que no lleva
-  límite: si el worker muriera mientras carga, el panel se quedaría en «Preparando» (visto en el código, sin
-  probar).
-- **Cuándo retomarla:** en la tarea 4.2. Cuando la descarga pase al módulo propio (`src/model/`), la carga
-  ya no usa la red y puede llevar el mismo límite.
+- **Estado:** Hecho en la tarea 4.2 (2026-11-27). Detectado en la tarea 3.1 (2026-11-22).
+- **Qué era:** las órdenes al worker de Moonshine se dan por fallidas si no reciben respuesta en 15 segundos,
+  menos la carga del modelo. Esa carga incluía la descarga, que puede tardar más, así que no llevaba
+  límite: si el worker moría mientras cargaba, el panel se quedaba en «Preparando».
+- **Cómo ha quedado:** la descarga la hace el módulo propio (`src/model/`) antes de cargar. El motor lee el
+  modelo de lo guardado y la carga lleva el mismo límite de 15 segundos. Con pruebas automáticas; en Chrome
+  no se ha visto un worker que muera al cargar.
+- **Lo que queda abierto:** BL-61.
 
 ### BL-51 — Quitar la frase de calentamiento si no aporta
 
@@ -636,14 +637,16 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
 - **Lo que queda abierto:**
   - Los 30 segundos son una elección, no una medida. Si se ve que corta descargas que habrían terminado, se
     sube.
-  - El panel todavía no usa este módulo: lo hará en la tarea 4.2. Hasta entonces, «Iniciar» con el servidor
-    sin contestar tarda 76 s (medido) y enseña el error de Chrome sin pulir.
+  - El panel usa este módulo desde la tarea 4.2 (2026-11-27): con el servidor sin contestar lo dice a los
+    30 s y ofrece «Reintentar» (`docs/qa-manual.md`). Antes tardaba 76 s y enseñaba el error de Chrome sin
+    pulir.
   - Con el panel y los ajustes esperando la misma descarga, cuando falla la primera página la otra lo
-    intenta por su cuenta (D4): esa segunda página puede tardar hasta 60 s en decirlo.
+    intenta por su cuenta (D4): esa segunda página puede tardar hasta 60 s en decirlo. Sin ver en Chrome.
 
 ### BL-53 — Al reintentar, los ajustes dicen «0 de 51 MB» un instante
 
-- **Estado:** Pendiente. Es solo de aspecto.
+- **Estado:** Hecho en la tarea 4.2 (2026-11-27) con la **opción B**. El usuario contestó «adelante» el
+  2026-11-26 sin elegir letra y se tomó la recomendada; si prefiere otra, son pocas líneas.
 - **Qué se ha visto** (2026-11-23, `docs/qa-manual.md`): con parte del modelo ya guardada, al pulsar
   «Reintentar» o «Descargar ahora» la fila dice «Descargando: 0 de 51 MB» durante una décima de segundo como
   mucho y luego salta a lo ya guardado (35 de 51 MB en la prueba).
@@ -654,8 +657,8 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   - **B. Sin número hasta el primer aviso:** la fila dice «Descargando…» y el número aparece cuando se sabe.
   - **C. Mirar lo guardado antes de dar la descarga por empezada:** el número es bueno desde el principio,
     pero el botón tarda ese instante en cambiar a «Cancelar».
-- **Cuándo retomarla:** en la tarea 4.2, que es cuando el panel empieza a usar esta descarga: lo que se
-  decida vale para los dos.
+- **Cómo ha quedado:** en los ajustes y en el panel, «Descargando…» sin número hasta el primer aviso. En el
+  panel está visto en Chrome; en los ajustes, ese instante solo tiene pruebas automáticas.
 
 ### BL-54 — El título de la pestaña en el panel puede quedarse viejo
 
@@ -674,7 +677,8 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
 
 ### BL-55 — El panel dice «Descargando el modelo de voz» con el modelo ya guardado
 
-- **Estado:** Pendiente. Es solo de aspecto.
+- **Estado:** Hecho en la tarea 4.2 (2026-11-27) con la **opción B**. El usuario contestó «adelante» el
+  2026-11-26 sin elegir letra y se tomó la recomendada; si prefiere otra, son pocas líneas.
 - **Qué se ha visto** (2026-11-23, `docs/medicion.md`, 3.3): con el modelo ya guardado, en cada «Iniciar» el
   panel pasa por «Descargando el modelo de voz: 3 de 51 MB», «35 de 51 MB» y «51 de 51 MB» durante 0,3 a
   0,4 s. No se descarga nada.
@@ -686,8 +690,9 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     (`src/model/` ya lo sabe) y, si lo está, se queda en «Preparando…».
   - **C. Esperar medio segundo antes de enseñarlo:** menos piezas, pero una descarga de verdad tarda ese rato
     de más en decirlo y un disco lento volvería a enseñarlo.
-- **Cuándo retomarla:** en la tarea 4.2, que rehace la secuencia de «Iniciar» y pasa la descarga del panel al
-  módulo propio.
+- **Cómo ha quedado:** el panel mira antes si el modelo está guardado. Si lo está, pasa de «Preparando…» a
+  «Transcribiendo» sin decir que descarga. Visto en Chrome en todos los arranques con el modelo guardado
+  (`docs/medicion.md`, 4.2).
 
 ### BL-56 — La pestaña objetivo es una sola para todas las ventanas
 
@@ -711,7 +716,9 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
 - **Estado:** Pendiente. El aviso sobra un rato; la captura funciona.
 - **Qué se ha visto** (2026-11-25, `docs/medicion.md`, 3.4): la pestaña pasa a otro sitio que tiene el mismo
   título. «Iniciar» dice que la extensión no está activada en ella y pide el clic en el icono. Se hace el
-  clic y el aviso sigue en el panel. «Iniciar» funciona y entonces lo quita.
+  clic y el aviso sigue en el panel. «Iniciar» funciona y entonces lo quita. Visto otra vez el 2026-11-27
+  (tarea 4.2): la pestaña va a otro sitio y vuelve a la página de la llamada; como el panel conserva el
+  título del primer clic (BL-54), el nuevo clic guarda lo mismo y el aviso se queda.
 - **Por qué:** el panel quita el aviso cuando cambia la pestaña objetivo guardada. Si el clic guarda el mismo
   número y el mismo título, Chrome no avisa de ningún cambio.
 - **Opciones:**
@@ -760,10 +767,12 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     los permisos actuales.
 - **Cuándo retomarla:** si ocurre en llamadas reales. No bloquea nada.
 
-### BL-60 — Tres frases del diseño que ya no describen lo construido
+### BL-60 — Frases del diseño que ya no describen lo construido
 
 - **Estado:** Pendiente. El código y las pruebas están bien; lo que se ha quedado atrás es `design.md`.
-- **Qué se ha visto** (tareas 3.3, 3.4 y 4.1; `docs/medicion.md`):
+- **Qué se ha visto** (tareas 3.3, 3.4, 4.1 y 4.2; `docs/medicion.md`):
+  - **D2** dice que la carga del modelo queda fuera del límite de 15 segundos «mientras sea el paquete quien
+    lo descarga». Desde la tarea 4.2 ya no lo descarga el paquete y la carga lleva ese límite (BL-50).
   - **D8** dice que la mezcla de una pestaña en estéreo «está sin comprobar». Se midió en la 3.3: llega un
     solo canal, con la media de los dos.
   - **D9** dice que el cierre de la pestaña se detecta porque Chrome avisa. El panel pregunta a Chrome cuando
@@ -772,8 +781,81 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   - **D10** no nombra «Deteniendo…», ni el intento que no empieza porque otra ventana ya captura, ni el que
     no empieza por otro motivo.
 - **Opciones:**
-  - **A. Retocar las tres frases ahora:** unas líneas, y el diseño vuelve a decir lo que hay.
+  - **A. Retocar esas frases ahora:** unas líneas, y el diseño vuelve a decir lo que hay.
   - **B. Retocarlas al cerrar el change** (tarea 5.5), junto con lo que salga en las tareas que faltan: un
-    solo repaso, pero hasta entonces el diseño no coincide en esos tres puntos.
+    solo repaso, pero hasta entonces el diseño no coincide en esos puntos.
   - **C. Dejarlo:** `docs/medicion.md` ya cuenta las diferencias; quien lea solo el diseño no las ve.
 - **Cuándo retomarla:** cuando se diga. No bloquea nada.
+
+### BL-61 — Si un fichero del modelo desaparece justo antes de cargarlo, Moonshine lo baja por su cuenta
+
+- **Estado:** Pendiente. Visto en el código en la tarea 4.2 (2026-11-27), sin probar. Se espera que sea muy
+  poco frecuente.
+- **Qué pasa:** el panel mira si el modelo está guardado y después el motor lo carga. Si entre una cosa y
+  otra falta un fichero (por ejemplo, porque se borran los datos del navegador), Moonshine lo pide a la red
+  sin que el panel lo sepa: sin progreso y sin «Cancelar». Si tarda más de 15 segundos, o no hay conexión,
+  el panel dice que el modelo no se ha podido preparar y ofrece «Volver a descargar», que lo arregla.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. La salida que se ofrece funciona.
+  - **B. Darle a Moonshine los ficheros ya leídos** en vez de sus direcciones: así no puede usar la red. Sin
+    comprobar que el paquete lo admita ni cuánta memoria de más ocupa.
+  - **C. Si la carga falla, mirar otra vez qué hay guardado** y, si falta algo, pasar a la descarga normal
+    en lugar de avisar.
+- **Cuándo retomarla:** si aparece al validar. No bloquea nada.
+
+### BL-62 — «Volver a descargar» borra el modelo antes de tener el nuevo
+
+- **Estado:** Pendiente. Es lo que fija el diseño (D3); visto al recorrerlo en la tarea 4.2 (2026-11-27).
+- **Qué pasa:** «Volver a descargar» borra los ficheros de ese tamaño y después los baja. Si no hay conexión
+  o la descarga se corta, el usuario se queda sin modelo hasta que pueda reintentar. Solo se ofrece cuando
+  el modelo guardado ya no arranca, así que lo que se pierde no servía.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. El modelo borrado estaba dañado.
+  - **B. Bajar el nuevo aparte y cambiarlo al terminar:** nunca falta un modelo completo, pero ocupa el
+    doble durante la descarga (hasta 610 MB con Medium) y el módulo de descarga gana piezas.
+  - **C. Mirar antes si el servidor contesta** y no borrar si no hay conexión: poco trabajo, pero no cubre
+    un corte a mitad.
+- **Cuándo retomarla:** si al validar alguien se queda sin modelo por esto.
+
+### BL-63 — Durante la descarga del panel, los ajustes y los otros paneles dicen que hay una transcripción
+
+- **Estado:** Pendiente. Es solo de texto; el bloqueo hace lo que debe.
+- **Qué se ha visto** (2026-11-27, `docs/qa-manual.md`): el panel toma el bloqueo de captura al pulsar
+  «Iniciar» y lo mantiene mientras descarga. Los ajustes desactivan entonces los tamaños, que es lo que
+  conviene, pero lo explican con «Hay una transcripción en marcha». Todavía no la hay: se está descargando
+  el modelo. Por el mismo motivo, otro panel abierto diría «Ya hay una transcripción en marcha en otra
+  ventana»; esto último sale del código y no se ha mirado en Chrome.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. La descarga dura poco y lo que se pide al usuario (esperar o detener) es lo
+    mismo.
+  - **B. Cambiar los dos textos** para que valgan en los dos casos («…en marcha o preparándose»). Poco
+    trabajo.
+  - **C. Tomar el bloqueo después de la descarga.** El texto sería exacto, pero durante la descarga otra
+    ventana podría empezar a capturar y habría que impedir por otra vía que se cambie de tamaño a mitad.
+- **Cuándo retomarla:** en la tarea 4.3, con los textos del panel.
+
+### BL-64 — «El modelo de voz no se ha podido preparar» también cuando el fallo no es del modelo
+
+- **Estado:** Pendiente. Visto en el código en la tarea 4.2 (2026-11-27), sin probar.
+- **Qué pasa:** cualquier fallo al cargar el motor recibe ese aviso y la oferta de «Volver a descargar».
+  Eso incluye fallos que no vienen del modelo guardado: los ficheros de Moonshine de la propia extensión, la
+  frase de calentamiento o un worker que no contesta. En esos casos volver a descargar no arregla nada.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Esos ficheros van dentro de la extensión y no deberían fallar.
+  - **B. Distinguirlos:** si lo que falla no es el modelo, decir que la extensión no ha podido arrancar el
+    motor y ofrecer solo «Iniciar». Hay que saber distinguir los errores que da Moonshine.
+  - **C. Ofrecer «Volver a descargar» solo la primera vez:** si después de volver a descargar falla otra
+    vez, cambiar el aviso. No hace falta distinguir errores.
+- **Cuándo retomarla:** en la tarea 4.5, que recorre los fallos del motor.
+
+### BL-65 — El texto de la descarga ocupa dos líneas en el panel estrecho
+
+- **Estado:** Pendiente. Es solo de aspecto.
+- **Qué se ha visto** (2026-11-27, `docs/medicion.md`, 4.2): con el panel a 360 px, «Descargando el modelo
+  de voz: 8 de 51 MB» no cabe en una línea entre «Cancelar» y «Limpiar» y se parte en dos. Los botones no se
+  mueven.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Se lee bien.
+  - **B. Un texto más corto** junto al botón («Descargando: 8 de 51 MB»), como en los ajustes.
+  - **C. Poner el texto del estado en su propia línea,** debajo de los botones.
+- **Cuándo retomarla:** en la tarea 4.3, con la interfaz del panel.

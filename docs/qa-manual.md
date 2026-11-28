@@ -1,16 +1,17 @@
 # Escenarios recorridos en Chrome
 
 Escenarios de las specs comprobados en un Chrome de verdad, con su resultado y su fecha. De momento están
-los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5), los de `captura-audio-pestana`
-sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y los de `transcripcion-en-vivo`
-sobre el texto del panel (tarea 4.1). Los demás se añaden en la tarea 4.7. Lo que no se ha podido recorrer
-está dicho.
+los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y en el panel (tarea 4.2), los
+de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y los
+de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1). Los demás se añaden en la tarea 4.7. Lo que
+no se ha podido recorrer está dicho.
 
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
-  tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37.
+  tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
+  mismo Chrome.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -22,8 +23,13 @@ está dicho.
 - **La captura es de verdad** desde el 2026-11-23 (tarea 3.3): el panel captura una pestaña que reproduce
   audio y toma el bloqueo `translator-capture` al pulsar «Iniciar». El 2026-11-22 se simulaba: el script
   tomaba ese mismo bloqueo a mano desde la página del panel.
-- **El panel todavía transcribe siempre con Tiny.** El tamaño elegido lo usará en la tarea 4.2. De los
-  escenarios que terminan en una captura solo está recorrida la parte que se ve en los ajustes.
+- **El panel transcribe con el tamaño elegido desde la tarea 4.2** (2026-11-27). Hasta entonces usaba
+  siempre Tiny, y de los escenarios que terminan en una captura solo se recorría la parte de los ajustes.
+- **Modelo dañado o incompleto.** Se prepara desde el script, en el perfil de la prueba: para dañarlo se
+  sustituye un fichero guardado (`encoder.ort`) por 4 096 bytes a cero; para que falte una parte se quita un
+  fichero de lo guardado.
+- **Cómo se sabe que se transcribe con Small.** Se quita el Tiny de lo guardado y se corta la conexión: si
+  aun así se transcribe, solo puede ser con Small.
 - **«Sin conexión»** es el modo sin conexión de las herramientas de Chrome, no el Wi-Fi apagado. Ese modo no
   corta un fichero que ya se está bajando: lo deja terminar y falla en la petición siguiente.
 - **Modelo descargado:** el 2026-11-22 se parte de una copia del perfil de la tarea 2.2, que tiene el Tiny
@@ -51,7 +57,7 @@ está dicho.
 | Escenario | Resultado | Detalle |
 |---|---|---|
 | Primer uso | Cumple | Sin nada guardado: Tiny (51 MB), Small (165 MB) y Medium (305 MB), con Tiny elegido. Los tres figuran como «Pendiente de descarga» y solo Tiny ofrece «Descargar ahora». |
-| Elegir otro tamaño | Cumple en los ajustes; la captura, pendiente (4.2) | Al elegir Small queda guardado como tamaño elegido, y la página del panel lee ese mismo valor. Falta que el panel transcriba con él. |
+| Elegir otro tamaño | Cumple (la captura, el 2026-11-27) | Al elegir Small queda guardado como tamaño elegido. «Iniciar» descarga entonces el Small: el panel cuenta hasta «165 de 165 MB», se piden sus 7 ficheros y ninguno de Tiny (165 489 086 bytes guardados) y, 20,8 s después del clic, transcribe. Con el Tiny quitado de lo guardado y sin conexión, otro «Iniciar» transcribe en 0,6 s y llega texto: solo puede ser con Small. |
 
 ## Aviso en los tamaños más lentos
 
@@ -64,7 +70,7 @@ está dicho.
 
 | Escenario | Resultado | Detalle |
 |---|---|---|
-| Reinicio del navegador | Cumple en los ajustes; la captura, pendiente (4.2) | Con Small elegido se cierra Chrome y se abre de nuevo con el mismo perfil: los ajustes muestran Small como elegido, con su aviso. |
+| Reinicio del navegador | Cumple (la captura, el 2026-11-27) | Con Small elegido se cierra Chrome y se abre de nuevo con el mismo perfil: los ajustes muestran Small como elegido, con su aviso. La siguiente captura lo usa: sin el Tiny guardado y sin conexión, «Iniciar» transcribe en 0,7 s, sin descargar nada, y llega texto. |
 
 ## El tamaño no se cambia durante una captura
 
@@ -101,14 +107,14 @@ fue el mismo.
 
 ## Descarga que no se completa
 
-Los escenarios de la spec hablan del panel (tarea 4.2). Aquí está lo que se ve en los ajustes, que muestran
-el fallo en la misma fila donde iba el progreso.
+Los escenarios de la spec hablan del panel: están en «El modelo de voz en el panel», más abajo. Aquí está lo
+que se ve en los ajustes, que muestran el fallo en la misma fila donde iba el progreso.
 
 | Caso | Resultado | Detalle |
 |---|---|---|
 | Sin conexión | Cumple | «Descargar ahora» sin conexión: en 0,05 s la fila pasa a «Descarga no completada», con «Reintentar» y el texto «No se ha podido descargar el modelo de voz: no hay conexión con el servidor de descarga. La primera vez hace falta conexión a internet.» «Reintentar», todavía sin conexión, termina igual. No queda nada guardado y el tamaño sigue sin figurar como descargado. |
 | La conexión se corta a mitad | Cumple en los ajustes (2026-11-23) | Dos formas de cortar. **Modo sin conexión** a los 12 de 51 MB: Chrome deja terminar el fichero que se estaba bajando y falla al pedir el siguiente; 3,2 s después del corte la fila pasa a «Descarga no completada», con «Reintentar» y el texto de falta de conexión de la fila anterior. **Datos que dejan de llegar** a los 37 de 51 MB (ver la sección siguiente): a los 30 s, «Descarga no completada», «Reintentar» y «La descarga del modelo de voz no se ha completado: se ha cortado antes de terminar.» En los dos casos el tamaño no figura como descargado y solo quedan guardados los ficheros completos (3 de 7). |
-| Reintento con la conexión recuperada | Cumple en los ajustes (2026-11-23); que empiece la transcripción, pendiente (4.2) | Después de cada uno de los dos cortes: «Reintentar» pide solo los 4 ficheros que faltaban y la fila termina en «Descargado», sin botón (a los 5,8 s y a los 1,9 s). Tras el primero, otra página de ajustes abierta pasa a «Descargado» sin recargar. Matiz: al pulsar, la fila dice «Descargando: 0 de 51 MB» durante una décima de segundo como mucho, antes de contar lo ya guardado (35 de 51 MB). Anotado en el BACKLOG (BL-53). |
+| Reintento con la conexión recuperada | Cumple en los ajustes (2026-11-23); en el panel, más abajo | Después de cada uno de los dos cortes: «Reintentar» pide solo los 4 ficheros que faltaban y la fila termina en «Descargado», sin botón (a los 5,8 s y a los 1,9 s). Tras el primero, otra página de ajustes abierta pasa a «Descargado» sin recargar. Matiz de ese día: al pulsar, la fila decía «Descargando: 0 de 51 MB» durante una décima de segundo como mucho, antes de contar lo ya guardado (35 de 51 MB). Cambiado en la tarea 4.2 (BL-53): ahora dice «Descargando…», sin número, hasta que se sabe cuánto hay. Ese instante solo tiene pruebas automáticas; en Chrome no se ha vuelto a mirar. |
 | Falta de espacio para guardar | Sin recorrer en Chrome | Solo con pruebas automáticas: el texto es «No se ha podido guardar el modelo de voz en este ordenador. Puede que falte espacio en el disco.» |
 
 ## La descarga no espera indefinidamente al servidor
@@ -121,7 +127,7 @@ Chrome 157.0.8103.80, después de añadir el límite de 30 segundos (tarea 2.5).
 |---|---|---|
 | El servidor de descarga no contesta, en los ajustes | Cumple | La fila está **30 s** en «Descargando: 0 de 51 MB», con «Cancelar». A los 30 s pasa a «Descarga no completada», con «Reintentar» y el texto de falta de conexión con el servidor. «Reintentar» termina igual, otros 30 s después. Antes del límite eran 150 s, lo que espera Chrome antes de rendirse. Repetido el 2026-11-23 con el servidor disponible y la red limitada a 1 byte por segundo, que deja una petición sin respuesta: igual, a los 30 s. |
 | «Cancelar» durante esa espera | Correcto | La fila vuelve a «Pendiente de descarga» al instante, y sigue así pasado el límite: no aparece ningún fallo después. No queda nada guardado ni ningún bloqueo tomado. |
-| El servidor de descarga no contesta, en el panel | **Pendiente (4.2)** | El panel todavía descarga por su cuenta, sin este límite: «Iniciar» se queda 76 s en «Preparando…» y termina con «No se ha podido empezar: Failed to fetch». |
+| El servidor de descarga no contesta, en el panel | Cumple (2026-11-27) | Con la red limitada a 1 byte por segundo, que deja la petición sin respuesta: el panel está **30,0 s** en «Descargando el modelo de voz: 35 de 51 MB», con «Cancelar»; después dice el texto de falta de conexión con el servidor y ofrece «Reintentar». No queda nada en marcha ni se guarda nada más. Antes de la tarea 4.2 el panel descargaba por su cuenta, sin este límite: 76 s en «Preparando…» y un error de Chrome sin pulir. |
 | Los datos dejan de llegar a mitad de un fichero | Cumple (2026-11-23) | Con la red limitada a 0,5 MB/s, a los 37 de 51 MB (a mitad del cuarto fichero) se pausa el proceso de red del Chrome de la prueba. La fila sigue en «Descargando: 37 de 51 MB», con «Cancelar», durante **30,0 s**; después pasa a «Descarga no completada», con «Reintentar» y «La descarga del modelo de voz no se ha completado: se ha cortado antes de terminar.» La petición queda cancelada, el fichero a medias no se guarda y no queda ningún bloqueo tomado. |
 | Una descarga lenta que sigue avanzando no falla | Cumple (2026-11-23) | Con la red limitada a 60 kB/s durante 80 s: la fila avanza un megabyte cada 17 s (de 35 a 40 de 51 MB) y no falla; «Cancelar» responde al instante. Con 300 bytes por segundo durante 100 s (llegan 1 500 bytes cada 5 s): tampoco falla. |
 
@@ -157,9 +163,11 @@ durante 1,5 s: en ningún caso llega a decir «Transcribiendo».
 | Fuera de la spec: clic en el icono en una pestaña recién abierta, antes de que cargue nada | **Mensaje equivocado** | El clic llega sin dirección y la pestaña queda anotada como página del navegador. Ya cargada, «Iniciar» dice que es del navegador, y no lo es. Con otro clic en el icono queda bien y se captura. Anotado en el BACKLOG (BL-58). |
 | Fuera de la spec: se hace lo que pide el mensaje y la pestaña tiene el mismo título | **El mensaje se queda** | La pestaña cambia a una página de otro sitio con el mismo título; «Iniciar» pide el clic en el icono; se hace, y el mensaje sigue en el panel. «Iniciar» funciona y entonces lo quita. Anotado en el BACKLOG (BL-57). |
 
-En el caso de la extensión sin activar y en el de la pestaña cerrada antes de «Iniciar», el panel dice
-durante unas décimas «Descargando el modelo de voz…» antes del mensaje, aunque el modelo ya está guardado
-(BL-55). Con una página protegida no: el mensaje sale al instante.
+Ese día, en el caso de la extensión sin activar y en el de la pestaña cerrada antes de «Iniciar», el panel
+decía durante unas décimas «Descargando el modelo de voz…» antes del mensaje, aunque el modelo ya estaba
+guardado. Cambiado en la tarea 4.2 (BL-55): con el modelo guardado el panel pasa de «Preparando…» al mensaje.
+Repetida la pasada el 2026-11-27 con el panel nuevo: 51 comprobaciones de 51. Con una página protegida el
+mensaje sale al instante, como antes.
 
 ## Texto del panel
 
@@ -181,18 +189,48 @@ que dependen del estado del panel (tarea 4.1). Las medidas están en `docs/medic
 | Fuera de la spec: otro panel abierto durante la captura | Correcto | Dice «Ya hay una transcripción en marcha en otra ventana. Para empezar aquí, detenla primero.», con «Iniciar» y «Limpiar» apagados. Al detener la captura, quita el aviso y ofrece «Iniciar» (0,9 s después). El panel que captura no enseña ese aviso en ningún momento del recorrido. |
 | Fuera de la spec: panel estrecho (320 px) | Correcto | La fila de botones no se sale y «Limpiar» queda al final, en el mismo sitio con y sin el texto del estado. |
 
-Con el modelo ya guardado, cada «Iniciar» sigue pasando unas décimas por «Descargando el modelo de voz…»
-(BL-55).
+Ese día, con el modelo ya guardado, cada «Iniciar» pasaba unas décimas por «Descargando el modelo de voz…».
+Desde la tarea 4.2 ya no (BL-55): de «Preparando…» pasa a «Transcribiendo». Repetida la pasada el 2026-11-27
+con el panel nuevo: 38 comprobaciones de 38.
+
+## El modelo de voz en el panel
+
+Recorrido el 2026-11-27 con Chrome 158.0.8127.37, la extensión compilada y el servidor real de Moonshine,
+partiendo de un perfil vacío. Son los escenarios de `modelo-de-voz` que la spec sitúa en el panel (tarea 4.2).
+Un observador en la página del panel anota cada estado por el que pasa y el botón que ofrece en cada uno.
+Después de cada caso se mira que no queda nada en marcha: Chrome no da ninguna pestaña por capturada y no
+hay ningún bloqueo tomado. Las medidas están en `docs/medicion.md` (4.2).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| Primer uso sin conexión | Cumple | Sin nada guardado y sin conexión, «Iniciar»: a los 0,03 s el panel dice «No se ha podido descargar el modelo de voz: no hay conexión con el servidor de descarga. La primera vez hace falta conexión a internet.» y el botón pasa a «Reintentar». No llega a «Transcribiendo», no se guarda nada y los ajustes siguen dando Tiny por pendiente. «Reintentar», todavía sin conexión, termina igual. |
+| Primera transcripción con un tamaño | Cumple | Con Small elegido y nada suyo guardado: «Descargando el modelo de voz: 0 de 165 MB» y va contando megabyte a megabyte hasta 165, con «Cancelar» en el sitio de «Iniciar». Al terminar pasa por «Preparando…» y a «Transcribiendo» sin pulsar nada (20,8 s después del clic); con voz en la pestaña llega texto. Con Tiny se ve lo mismo sobre 51 MB (en «Cancelar en el panel», hasta los 8 MB, y entero en «Volver a descargar»). Mientras dura la descarga Chrome no da ninguna pestaña por capturada y el panel no enseña el aviso de captura; después sí. |
+| Modelo ya guardado | Cumple | «Iniciar»: «Preparando…» y «Transcribiendo» entre 0,3 y 0,6 s después. El panel no dice que descarga y no se pide nada al servidor, ni desde el panel ni desde el motor. |
+| Descarga ya en marcha desde los ajustes | Cumple | Falta un fichero del modelo (8 MB). «Descargar ahora» en los ajustes, con la red de esa página limitada a 0,7 MB/s. Con la fila en «Descargando: 44 de 51 MB», «Iniciar» en el panel: a los 0,02 s muestra «Descargando el modelo de voz: 44 de 51 MB», con «Cancelar», y sigue ese mismo progreso. La única petición al servidor es la de los ajustes. Mientras tanto no se captura. Al terminar, el panel transcribe solo (11,7 s después del clic), llega texto y los ajustes pasan a «Descargado». |
+| Iniciar después de la descarga anticipada | Cumple | Terminada la descarga con «Descargar ahora» en los ajustes, «Iniciar» transcribe en 0,3 s sin decir que descarga y sin pedir nada. |
+| Cancelar en el panel | Cumple | A los 8 de 51 MB, «Cancelar»: el panel vuelve a ofrecer «Iniciar» al instante, sin aviso. La petición a medias se corta y en los 3 s siguientes no se pide nada más ni empieza ninguna captura. Quedan guardados solo los dos ficheros completos, los ajustes dicen «Pendiente de descarga» y no queda nada en marcha. Con la descarga empezada en los ajustes, «Cancelar» en el panel la detiene también allí: la fila vuelve a «Pendiente de descarga», con «Descargar ahora» y sin mensaje de fallo. |
+| La conexión se corta a mitad de la descarga | Cumple | Dos formas de cortar. **Modo sin conexión** a los 12 de 51 MB: Chrome deja terminar el fichero que se estaba bajando (el panel llega a 35 de 51 MB) y falla al pedir el siguiente; 1,8 s después del corte el panel dice el texto de falta de conexión y ofrece «Reintentar». **Datos que dejan de llegar** a los 38 de 51 MB: el panel sigue 30,0 s en «Descargando el modelo de voz: 38 de 51 MB», con «Cancelar»; después dice «La descarga del modelo de voz no se ha completado: se ha cortado antes de terminar.» y ofrece «Reintentar». En los dos casos quedan guardados 3 ficheros de 7, los ajustes dicen «Pendiente de descarga» y no queda nada en marcha. |
+| Reintento con la conexión recuperada | Cumple | «Reintentar»: se piden solo los 4 ficheros que faltaban, el panel cuenta de 35 a 51 de 51 MB, pasa por «Preparando…» y a los 3,5 s del clic está en «Transcribiendo», sin pulsar nada más. Quedan guardados los 7 ficheros con su tamaño (51 441 771 bytes) y los ajustes dicen «Descargado». Con voz llega texto. |
+| El servidor de descarga no contesta | Cumple | En «La descarga no espera indefinidamente al servidor», más arriba: 30,0 s y «Reintentar». |
+| Transcribir sin conexión | Cumple | Con el modelo guardado y sin conexión (una petición de prueba al servidor del modelo falla desde la página y desde el worker del motor): «Iniciar» pasa a «Transcribiendo» en 0,3 o 0,4 s, sin decir que descarga, y con voz llega texto a los 1,7 s. Ninguna petición recibe respuesta. |
+| Tras reiniciar el navegador | Cumple | Chrome cerrado y vuelto a abrir con el mismo perfil: los ajustes siguen dando Tiny por «Descargado» e «Iniciar» transcribe en 0,4 s sin pedir nada al servidor. |
+| Modelo guardado dañado | Cumple | Con un fichero del modelo dañado, los ajustes lo siguen dando por descargado. «Iniciar»: a los 0,14 s el panel dice «El modelo de voz no se ha podido preparar.», sigue ofreciendo «Iniciar» y debajo aparece «Volver a descargar». No dice que descarga, no pide nada al servidor y no queda nada en marcha. |
+| Volver a descargar | Cumple | «Volver a descargar» baja el modelo entero: 7 peticiones y el panel cuenta de 0 a 51 de 51 MB, con «Cancelar». Durante la descarga no se captura y los ajustes dan Tiny por «Pendiente de descarga». Al terminar, la transcripción empieza sola (7,2 s después del clic, con la red limitada a 8 MB/s), el aviso y el botón desaparecen, el fichero dañado vuelve a tener su tamaño y llega texto. |
+| Fuera de la spec: pestaña que no se puede capturar, con el modelo sin guardar | Correcto | La pestaña ha pasado a otro sitio web (el permiso del clic ya no vale) y falta un fichero del modelo. «Iniciar»: primero descarga, sin ningún aviso; al terminar pasa por «Preparando…» y dice que TRANSLATOR no está activado en esa pestaña. El modelo queda guardado y no queda nada en marcha. Es el orden que fija el diseño (D5). |
+| Fuera de la spec: la pestaña pierde el permiso durante la descarga | Correcto | Igual: el aviso llega al terminar la descarga. De vuelta en la página de la llamada y con otro clic en el icono, «Iniciar» transcribe. Matiz: el aviso sigue a la vista hasta pulsar «Iniciar» (BL-57). |
+| Fuera de la spec: Small elegido, sin descargar y sin conexión | Correcto | «Iniciar» dice «Descargando el modelo de voz: 0 de 165 MB» y después el texto de falta de conexión, con «Reintentar». Pide un fichero de Small y ninguno de Tiny. Al volver a elegir Tiny en los ajustes, «Reintentar» transcribe: el tamaño se mira en cada intento. |
+| Fuera de la spec: los ajustes durante la descarga del panel | Correcto, con un matiz | Los tres tamaños salen desactivados, así que no se puede cambiar de tamaño a mitad. El texto que lo explica dice «Hay una transcripción en marcha», aunque todavía solo se está descargando (BL-63). |
+| Falta de espacio para guardar; servidor que responde con un error | Sin recorrer en Chrome | Solo con pruebas automáticas, como en los ajustes. |
 
 ## Pendiente
 
-1. Con la tarea 4.2: la parte de captura de «Elegir otro tamaño» y de «Reinicio del navegador»; en el panel,
-   que es donde los sitúa la spec, «La conexión se corta a mitad», «Reintento con la conexión recuperada» y
-   «El servidor de descarga no contesta».
+1. De la tarea 4.2, sin recorrer en Chrome: el tamaño Medium; la falta de espacio y el servidor que responde
+   con un error; cerrar el panel a mitad de una descarga; y el panel y los ajustes esperando la misma
+   descarga cuando esta falla.
 2. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
 3. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
    panel con su X durante una captura y la tienda de extensiones como página protegida.
-4. Con la tarea 4.2: «Iniciar» en una pestaña que no se puede capturar cuando el modelo todavía no está
-   descargado. Según el diseño (D5), el aviso llega después de la descarga.
+4. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión» y «Transcribir sin conexión». Están vistos con
+   el modo sin conexión de Chrome.
 5. Con la tarea 4.5: que el motor falle a mitad de una captura. Se vio en la tarea 3.1 (`docs/medicion.md`)
-   y el mensaje no ha cambiado, pero el 2026-11-25 no se ha repetido.
+   y el mensaje no ha cambiado, pero no se ha repetido desde entonces.

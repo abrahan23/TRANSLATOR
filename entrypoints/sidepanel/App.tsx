@@ -1,23 +1,37 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { holdCaptureLock, watchCapture, type CaptureLock, type CaptureWatch } from '@/src/audio/capture-lock';
-import { startTabCapture, type TabCapture } from '@/src/audio/tab-capture';
+import { holdCaptureLock, watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
+import { startTabCapture } from '@/src/audio/tab-capture';
 import { createWordLog } from '@/src/dev/word-log';
 import { createMoonshineEngine } from '@/src/engine/moonshine/adapter';
-import type { EngineEvent, TranscriptionEngine } from '@/src/engine/types';
 import { loadWarmUp } from '@/src/engine/warm-up';
-import { PROTECTED_PAGE_TEXT, startFailureText, whyCaptureEnded, type CaptureEnd } from '@/src/panel/capture-text';
-import { canClear, initialPanel, noticeText, reducePanel, statusText } from '@/src/panel/panel-state';
+import { createSharedModelStore } from '@/src/model/shared';
+import { whyCaptureEnded } from '@/src/panel/capture-text';
+import {
+  canClear,
+  initialPanel,
+  mainButton,
+  noticeText,
+  offersRedownload,
+  reducePanel,
+  statusText,
+  type PanelAction,
+} from '@/src/panel/panel-state';
+import { createStartSequence } from '@/src/panel/start-sequence';
 import { targetTabText, trackTargetTab, type TargetTab, type TargetTabTracker } from '@/src/panel/target-tab';
 import { hasText } from '@/src/panel/transcript';
+import { readModelSize } from '@/src/settings/model-size';
 
-/** Lo que hay en marcha entre «Iniciar» y «Detener». */
-interface Session {
-  engine: TranscriptionEngine;
-  capture: TabCapture | null;
-  /** Captura única (design.md, D13): se toma al pulsar «Iniciar» y se suelta con todo ya liberado. */
-  lock: CaptureLock | null;
-}
+// La descarga es la misma que usa la página de ajustes (design.md, D4): si una página ya está
+// descargando un tamaño, la otra se suma a esa descarga en vez de empezar otra.
+const store = createSharedModelStore();
+
+const MAIN_BUTTON_LABELS: Record<PanelAction, string> = {
+  start: 'Iniciar',
+  retry: 'Reintentar',
+  'cancel-download': 'Cancelar',
+  stop: 'Detener',
+};
 
 // Los ficheros de Moonshine van dentro de la extensión, en su carpeta `moonshine/`.
 const MOONSHINE_URL = new URL('/moonshine/', location.href).href;
@@ -43,11 +57,37 @@ export default function App() {
   const [state, dispatch] = useReducer(reducePanel, initialPanel);
   /** Hay una captura en alguna ventana: la de este panel o la de otro. */
   const [captureActive, setCaptureActive] = useState(false);
-  const session = useRef<Session | null>(null);
   const targetTracker = useRef<TargetTabTracker | null>(null);
   const captureWatch = useRef<CaptureWatch | null>(null);
   const textBox = useRef<HTMLElement>(null);
   const followText = useRef(true);
+  // Lo que pasa entre «Iniciar» y el fin (design.md, D5): descarga si falta, motor y captura.
+  const [sequence] = useState(() =>
+    createStartSequence({
+      dispatch(event) {
+        // Con cada captura nueva, la vista vuelve a seguir al texto.
+        if (event.type === 'capture-started') followText.current = true;
+        dispatch(event);
+      },
+      chosenSize: () => readModelSize(),
+      models: store,
+      createEngine: () =>
+        createMoonshineEngine({
+          baseUrl: MOONSHINE_URL,
+          warmUp: () => loadWarmUp(WARM_UP_URL),
+          updateIntervalSec: wordLog ? testUpdateInterval() : undefined,
+        }),
+      holdCaptureLock: () => holdCaptureLock(),
+      startTabCapture,
+      whyCaptureEnded: (tabId) => whyCaptureEnded(tabId),
+      holdTarget: () => targetTracker.current?.hold(),
+      releaseTarget: () => targetTracker.current?.release(),
+      async refreshCaptureActive() {
+        // Si ahora no se puede saber, lo dirá la siguiente comprobación.
+        await captureWatch.current?.checkNow().catch(() => undefined);
+      },
+    }),
+  );
 
   useEffect(() => {
     // Desde «Iniciar» hasta que termina la captura, la pestaña mostrada no cambia (design.md, D7).
@@ -67,10 +107,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onPageHide = () => void stop();
+    const onPageHide = () => void sequence.stop();
     window.addEventListener('pagehide', onPageHide);
     return () => window.removeEventListener('pagehide', onPageHide);
-  }, []);
+  }, [sequence]);
 
   useEffect(() => {
     wordLog?.observe(state.transcript, Date.now());
@@ -84,102 +124,20 @@ export default function App() {
     followText.current = box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_MARGIN_PX;
   }
 
-  function onEngineEvent(event: EngineEvent) {
-    if (event.type === 'text') {
-      dispatch({ type: 'text', final: event.final, provisional: event.provisional });
-    } else if (event.reason === 'failed') {
-      void stop('engine-failed');
-    }
-  }
-
-  async function start() {
-    if (!targetTab || session.current) return;
-    dispatch({ type: 'start' });
-    if (targetTab.protectedPage) {
-      // Página protegida (design.md, D7): Chrome la capturaría sin dar error, así que no se le pide.
-      dispatch({ type: 'ended', end: { reason: 'start-failed', text: PROTECTED_PAGE_TEXT } });
-      return;
-    }
-    const engine = createMoonshineEngine({
-      baseUrl: MOONSHINE_URL,
-      warmUp: () => loadWarmUp(WARM_UP_URL),
-      onDownloadProgress: (loadedBytes, totalBytes) => dispatch({ type: 'download-progress', loadedBytes, totalBytes }),
-      updateIntervalSec: wordLog ? testUpdateInterval() : undefined,
-    });
-    const current: Session = { engine, capture: null, lock: null };
-    session.current = current;
-    targetTracker.current?.hold();
-    try {
-      // El bloqueo se toma antes que nada. Si lo tiene otra ventana, aquí no empieza nada y el
-      // aviso de que hay otra captura sale en el acto.
-      current.lock = await holdCaptureLock();
-      if (!current.lock) {
-        if (session.current === current) {
-          session.current = null;
-          targetTracker.current?.release();
-        }
-        await refreshCaptureActive();
-        dispatch({ type: 'ended', end: { reason: 'other-capture' } });
-        return;
-      }
-      await engine.load('tiny');
-      dispatch({ type: 'download-done' });
-      await engine.start(onEngineEvent);
-      const capture = await startTabCapture(targetTab.id, {
-        onSamples: (samples) => engine.pushAudio(samples),
-        onEnded: () => void whyCaptureEnded(targetTab.id).then(stop),
-      });
-      if (session.current !== current) {
-        // Se detuvo mientras se preparaba: no queda nada en marcha.
-        await capture.stop();
-        await engine.stop();
-        await current.lock.release();
-        return;
-      }
-      current.capture = capture;
-      followText.current = true;
-      dispatch({ type: 'capture-started' });
-    } catch (cause) {
-      if (session.current === current) {
-        session.current = null;
-        targetTracker.current?.release();
-      }
-      await engine.stop();
-      await endCapture(current);
-      dispatch({ type: 'ended', end: { reason: 'start-failed', text: startFailureText(cause) } });
-    }
-  }
-
-  async function stop(reason: CaptureEnd = 'stopped') {
-    const current = session.current;
-    if (!current) return;
-    session.current = null;
-    dispatch({ type: 'stop' });
-    // Primero deja de llegar audio; después el motor cierra el texto que tenga abierto.
-    await current.capture?.stop();
-    await current.engine.stop();
-    await endCapture(current);
-    targetTracker.current?.release();
-    dispatch({ type: 'ended', end: { reason } });
-  }
-
-  /** Con todo ya liberado, suelta el bloqueo: deja de haber captura y otra ventana puede empezar la suya. */
-  async function endCapture(ended: Session) {
-    await ended.lock?.release();
-    // Se mira en el acto para que este panel no tome su propia captura, recién terminada, por la de otra ventana.
-    await refreshCaptureActive();
-  }
-
-  /** Mira ya si hay una captura. Si ahora no se puede saber, lo dirá la siguiente comprobación. */
-  async function refreshCaptureActive() {
-    await captureWatch.current?.checkNow().catch(() => undefined);
-  }
-
   const { transcript } = state;
   const { status } = state.phase;
-  const capturing = status === 'transcribing' || status === 'stopping';
   const otherCapture = captureActive && status === 'ready';
   const notice = noticeText(state);
+  const button = mainButton(state);
+  /** Para empezar hace falta una pestaña y que no haya otra captura (design.md, D13). */
+  const canStart = targetTab !== null && !otherCapture;
+  const starts = button.action === 'start' || button.action === 'retry';
+
+  function onMainButton() {
+    if (button.action === 'stop') void sequence.stop();
+    else if (button.action === 'cancel-download') sequence.cancelDownload();
+    else if (targetTab) void sequence.start(targetTab);
+  }
 
   return (
     <main className="panel">
@@ -192,19 +150,9 @@ export default function App() {
         </div>
         <p className="target">{targetTabText(targetTab)}</p>
         <div className="controls">
-          {capturing ? (
-            <button type="button" onClick={() => void stop()} disabled={status === 'stopping'}>
-              Detener
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void start()}
-              disabled={!targetTab || status !== 'ready' || otherCapture}
-            >
-              Iniciar
-            </button>
-          )}
+          <button type="button" onClick={onMainButton} disabled={!button.enabled || (starts && !canStart)}>
+            {MAIN_BUTTON_LABELS[button.action]}
+          </button>
           <span className="status" aria-live="polite">
             {statusText(state)}
           </span>
@@ -234,6 +182,18 @@ export default function App() {
         {notice && (
           <p className="error" role="alert">
             {notice}
+          </p>
+        )}
+        {offersRedownload(state) && (
+          <p>
+            <button
+              type="button"
+              className="redownload"
+              onClick={() => targetTab && void sequence.redownload(targetTab)}
+              disabled={!canStart}
+            >
+              Volver a descargar
+            </button>
           </p>
         )}
       </header>

@@ -12,13 +12,14 @@ aplicación de escritorio, después.
 Versión mínima, para comprobar que la pieza principal funciona de punta a punta:
 
 - Transcribe el audio de **una pestaña** (lo que dicen los demás), **solo en inglés**.
-- Usa el modelo de voz más pequeño de Moonshine (Tiny).
-- Hay una página de ajustes para elegir el tamaño del modelo y descargarlo antes de la llamada. El
-  panel todavía no usa el tamaño elegido: transcribe siempre con Tiny.
+- Usa por defecto el modelo de voz más pequeño de Moonshine (Tiny). En los ajustes se puede elegir
+  Small o Medium y descargar el modelo antes de la llamada; el panel transcribe con el elegido.
+- Si el modelo no está guardado, «Iniciar» lo descarga: el panel muestra cuánto lleva, se puede
+  cancelar y, al terminar, la transcripción empieza sola.
 - Todavía no hay traducción, ni contexto técnico, ni captura del micrófono.
-- Los avisos sobre la pestaña (página del navegador, pestaña cerrada, extensión sin activar en ella)
-  ya están en español. Los fallos de la descarga del modelo en el panel todavía son los que da
-  Chrome, sin pulir.
+- Los avisos están en español: los de la pestaña (página del navegador, pestaña cerrada, extensión
+  sin activar en ella) y los del modelo (descarga que no se completa, con «Reintentar»; modelo
+  guardado que no arranca, con «Volver a descargar»).
 
 Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tasks.md](openspec/changes/transcripcion-en-vivo/tasks.md).
 
@@ -26,8 +27,9 @@ Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tas
 
 - Google Chrome 116 o posterior (probado con Chrome 157 y 158 en macOS, Apple M1).
 - Node.js 22 o posterior, con npm.
-- Conexión a internet la primera vez que se pulsa «Iniciar»: se descarga el modelo de voz (51 MB)
-  desde `download.moonshine.ai` y queda guardado en el navegador. Después funciona sin conexión.
+- Conexión a internet la primera vez que se usa cada tamaño: se descarga el modelo de voz (51 MB
+  con Tiny) desde `download.moonshine.ai` y queda guardado en el navegador. Después funciona sin
+  conexión.
 
 ## Compilar
 
@@ -52,7 +54,9 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
 1. Abre la pestaña de la llamada (para probar vale cualquier vídeo en inglés).
 2. Haz clic en el icono de TRANSLATOR **estando en esa pestaña**. Se abre el panel lateral con el
    título de la pestaña.
-3. Pulsa «Iniciar». La primera vez se descarga el modelo; después empieza en menos de un segundo.
+3. Pulsa «Iniciar». La primera vez se descarga el modelo: el panel dice cuánto lleva y el botón
+   pasa a «Cancelar». Al terminar, la transcripción empieza sola. Después empieza en menos de un
+   segundo.
 4. El texto aparece en el panel mientras se habla: en cursiva y gris mientras la frase sigue abierta,
    en normal cuando queda cerrada. La pestaña se sigue oyendo.
 5. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
@@ -73,6 +77,11 @@ sigue.
 Solo puede haber una transcripción en marcha a la vez. Si ya hay una en otra ventana, el panel lo
 dice y no ofrece «Iniciar» hasta que se detenga.
 
+Si la descarga del modelo no se completa (no hay conexión, o pasan 30 segundos sin que llegue nada
+del servidor), el panel lo explica y ofrece «Reintentar», que baja solo lo que falta. Si el modelo
+guardado no arranca, el panel lo dice y ofrece «Volver a descargar», que lo borra y lo baja entero.
+Mientras se descarga no se captura audio.
+
 ## Ajustes
 
 Se abren en una pestaña propia, de dos formas: con el enlace «Ajustes» del panel o con el clic derecho
@@ -83,7 +92,8 @@ en el icono de TRANSLATOR → «Opciones».
   elija otro.
 - **«Descargar ahora»** baja el modelo del tamaño elegido sin esperar a la llamada. Muestra cuánto
   lleva, se puede cancelar y, si no se completa, lo explica y ofrece «Reintentar». Si pasan 30
-  segundos sin que llegue nada del servidor, la da por no completada.
+  segundos sin que llegue nada del servidor, la da por no completada. Si se pulsa «Iniciar» en el
+  panel mientras tanto, el panel se suma a esa descarga en vez de empezar otra.
 - Mientras hay una transcripción en marcha no se puede cambiar el tamaño: hay que detenerla primero.
 
 ## Privacidad
@@ -99,8 +109,10 @@ en el icono de TRANSLATOR → «Opciones».
 1. **Clic en el icono.** El service worker ([entrypoints/background.ts](entrypoints/background.ts))
    abre el panel lateral y anota qué pestaña es. Si la pestaña llega sin dirección, es una página
    del navegador: queda anotada como tal y no se captura.
-2. **«Iniciar».** La página del panel ([entrypoints/sidepanel/](entrypoints/sidepanel/)) carga el
-   motor y captura el audio de la pestaña.
+2. **«Iniciar».** La página del panel ([entrypoints/sidepanel/](entrypoints/sidepanel/)) sigue
+   siempre el mismo orden ([src/panel/start-sequence.ts](src/panel/start-sequence.ts)): comprueba
+   la pestaña y que no haya otra captura, descarga el modelo si falta ([src/model/](src/model/)),
+   carga el motor y, lo último, captura el audio de la pestaña.
 3. **Dos caminos de audio** ([src/audio/tab-capture.ts](src/audio/tab-capture.ts)). Chrome silencia
    una pestaña mientras se captura, así que la extensión la vuelve a reproducir tal cual; aparte, un
    segundo contexto de audio la convierte a un canal a 16 kHz y la entrega en bloques de 50 ms.
@@ -143,9 +155,9 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `entrypoints/options/` | Página de ajustes (React). Se abre en su propia pestaña. |
 | `src/engine/` | Interfaz del motor de transcripción, adaptador de Moonshine y lectura de la frase de calentamiento. Las pruebas del adaptador usan eventos reales de Moonshine guardados en `recorded-run.json`. |
 | `src/audio/` | Captura del audio de la pestaña y captura única: el bloqueo que el panel toma al pulsar «Iniciar», y cómo saben los ajustes y los demás paneles si hay una captura en marcha. |
-| `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. Lo usan los ajustes; el panel, todavía no. |
-| `src/panel/` | Pestaña objetivo, estado del panel (por dónde va lo que empezó «Iniciar» y qué texto hay a la vista) y avisos de la captura: por qué no se puede empezar y por qué ha terminado. |
-| `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. El panel todavía no usa el tamaño elegido. |
+| `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. |
+| `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista) y avisos de la captura: por qué no se puede empezar y por qué ha terminado. |
+| `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. |
 | `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |
 | `docs/` | Resultados de las comprobaciones y mediciones ([medicion.md](docs/medicion.md)) y lista de escenarios recorridos a mano en Chrome ([qa-manual.md](docs/qa-manual.md)). |

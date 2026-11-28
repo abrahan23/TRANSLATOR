@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { modelFiles } from '@/src/model/catalog';
 import type { EngineEvent, Fragment } from '../types';
 import {
   WORKER_SILENCE_LIMIT_MS,
@@ -40,7 +41,6 @@ type Answer = Error | 'never' | Promise<void>;
 
 /** Worker simulado: se comporta como `SttWorkerHost` en lo que el adaptador usa de él. */
 class FakeHost implements MoonshineWorkerHost {
-  onProgress?: MoonshineWorkerHost['onProgress'];
   readonly calls: string[] = [];
   readonly loads: Parameters<MoonshineWorkerHost['loadTranscriber']>[0][] = [];
   readonly streamOptions = new Map<string, { updateInterval?: number } | undefined>();
@@ -147,13 +147,11 @@ function setup(
     },
     now: () => clock.ms,
   };
-  const progress: [number, number | undefined][] = [];
   const warmUp = options.warmUp === undefined ? async () => new Float32Array(CLIP_SAMPLES) : options.warmUp;
   const engine = createMoonshineEngine(
     {
       baseUrl: 'chrome-extension://prueba/moonshine/',
       ...(warmUp ? { warmUp } : {}),
-      onDownloadProgress: (loaded, total) => progress.push([loaded, total]),
       updateIntervalSec: options.updateIntervalSec,
     },
     environment,
@@ -166,7 +164,6 @@ function setup(
     host: () => hosts.at(-1)!,
     clock,
     modules,
-    progress,
     events,
     onEvent: (event: EngineEvent) => void events.push(event),
     /** Carga el motor y empieza una transcripción. */
@@ -234,13 +231,30 @@ afterEach(() => {
 });
 
 describe('carga del motor', () => {
-  it('carga Moonshine de la carpeta de la extensión, con el modelo del tamaño pedido en inglés', async () => {
+  it('carga Moonshine de la carpeta de la extensión, con los ficheros guardados del tamaño pedido', async () => {
     const { engine, host, modules } = setup();
     await engine.load('small');
     expect(modules).toEqual(['chrome-extension://prueba/moonshine/']);
-    expect(host().loads).toEqual([
-      { transcriberId: 'transcriber', modelArch: 4, source: { kind: 'catalog', language: 'en' } },
-    ]);
+    const files = Object.fromEntries(modelFiles('small').map((file) => [file.name, file.url]));
+    expect(host().loads).toEqual([{ transcriberId: 'transcriber', modelArch: 4, source: { kind: 'urls', files } }]);
+  });
+
+  it('da a Moonshine la dirección de cada fichero, que es su clave en la caché', async () => {
+    const { engine, host } = setup();
+    await engine.load('tiny');
+    const folder = 'https://download.moonshine.ai/model/tiny-streaming-en/quantized_26_07_30';
+    expect(host().loads[0]?.source).toEqual({
+      kind: 'urls',
+      files: {
+        'adapter.ort': `${folder}/adapter.ort`,
+        'cross_kv.ort': `${folder}/cross_kv.ort`,
+        'decoder_kv.ort': `${folder}/decoder_kv.ort`,
+        'encoder.ort': `${folder}/encoder.ort`,
+        'frontend.ort': `${folder}/frontend.ort`,
+        'streaming_config.json': `${folder}/streaming_config.json`,
+        'tokenizer.bin': `${folder}/tokenizer.bin`,
+      },
+    });
   });
 
   it('usa el modelo de cada tamaño', async () => {
@@ -251,20 +265,26 @@ describe('carga del motor', () => {
     }
   });
 
-  it('pasa al panel el progreso de la descarga que hace el paquete', async () => {
-    const { engine, host, progress } = setup();
-    await engine.load('tiny');
-    host().onProgress?.('transcriber', 10, 60, 'a.ort');
-    host().onProgress?.('transcriber', 25, undefined, 'b.ort');
-    expect(progress).toEqual([
-      [10, 60],
-      [25, undefined],
-    ]);
-  });
-
   it('si el modelo no carga, falla y cierra el worker', async () => {
     const { engine, host, onEvent } = setup({ answers: { loadTranscriber: new Error('sin modelo') } });
     await expect(engine.load('tiny')).rejects.toThrow('sin modelo');
+    expect(host().closed).toBe(true);
+    await expect(engine.start(onEvent)).rejects.toThrow('El motor no está cargado.');
+  });
+
+  it('si la carga del modelo no recibe respuesta, falla a los 15 segundos y cierra el worker', async () => {
+    const { engine, host, onEvent } = setup({ answers: { loadTranscriber: 'never' } });
+    let outcome = 'cargando';
+    const loading = engine.load('tiny').then(
+      () => (outcome = 'cargado'),
+      (error: Error) => (outcome = error.message),
+    );
+    await wait(WORKER_SILENCE_LIMIT_MS - 1);
+    expect(outcome).toBe('cargando');
+    expect(host().closed).toBe(false);
+    await wait(1);
+    await loading;
+    expect(outcome).toBe('El worker de Moonshine no contesta.');
     expect(host().closed).toBe(true);
     await expect(engine.start(onEvent)).rejects.toThrow('El motor no está cargado.');
   });

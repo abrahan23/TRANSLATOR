@@ -27,8 +27,9 @@ export type PanelEnd =
 export type PanelPhase =
   /** Listo para «Iniciar». `end` es por qué terminó lo último que se intentó, si se intentó algo. */
   | { status: 'ready'; end: PanelEnd | null }
-  /** Sin `totalMegabytes` mientras no se sabe cuánto ocupa la descarga. */
-  | { status: 'downloading'; megabytes: number; totalMegabytes: number | undefined }
+  /** Sin `progress` hasta el primer aviso de la descarga, que dice cuánto hay ya guardado. */
+  | { status: 'downloading'; progress: { megabytes: number; totalMegabytes: number } | null }
+  /** Entre «Iniciar» y la captura, cuando no se está descargando: comprobaciones y carga del motor. */
   | { status: 'preparing' }
   | { status: 'transcribing' }
   /** Se ha pedido el fin y se está cerrando todo. El motor aún puede entregar el texto que tenía abierto. */
@@ -44,7 +45,9 @@ export const initialPanel: PanelState = { phase: { status: 'ready', end: null },
 export type PanelEvent =
   /** «Iniciar». */
   | { type: 'start' }
-  | { type: 'download-progress'; loadedBytes: number; totalBytes: number | undefined }
+  /** El modelo no está guardado: empieza su descarga, o se espera a la que ya hay en marcha (design.md, D4). */
+  | { type: 'download-started' }
+  | { type: 'download-progress'; loadedBytes: number; totalBytes: number }
   | { type: 'download-done' }
   /** Chrome ya entrega el audio de la pestaña. */
   | { type: 'capture-started' }
@@ -70,13 +73,18 @@ export function reducePanel(state: PanelState, event: PanelEvent): PanelState {
       // El texto de lo que empieza irá debajo del de las capturas anteriores.
       return { phase: { status: 'preparing' }, transcript: beginCapture(state.transcript) };
 
+    case 'download-started':
+      if (phase.status !== 'preparing') return state;
+      return { ...state, phase: { status: 'downloading', progress: null } };
+
     case 'download-progress': {
-      if (phase.status !== 'preparing' && phase.status !== 'downloading') return state;
-      const loaded = megabytes(event.loadedBytes);
-      const total = event.totalBytes === undefined ? undefined : megabytes(event.totalBytes);
+      // Con el modelo ya guardado no se descarga nada, y el panel no dice que descarga.
+      if (phase.status !== 'downloading') return state;
+      const progress = { megabytes: megabytes(event.loadedBytes), totalMegabytes: megabytes(event.totalBytes) };
       // Los avisos llegan a cientos por segundo: solo cuentan los que cambian lo que se ve.
-      if (phase.status === 'downloading' && phase.megabytes === loaded && phase.totalMegabytes === total) return state;
-      return { ...state, phase: { status: 'downloading', megabytes: loaded, totalMegabytes: total } };
+      const shown = phase.progress;
+      if (shown?.megabytes === progress.megabytes && shown.totalMegabytes === progress.totalMegabytes) return state;
+      return { ...state, phase: { status: 'downloading', progress } };
     }
 
     case 'download-done':
@@ -84,7 +92,8 @@ export function reducePanel(state: PanelState, event: PanelEvent): PanelState {
       return { ...state, phase: { status: 'preparing' } };
 
     case 'capture-started':
-      if (phase.status !== 'preparing' && phase.status !== 'downloading') return state;
+      // Mientras dura la descarga no se captura audio (spec `modelo-de-voz`).
+      if (phase.status !== 'preparing') return state;
       return { ...state, phase: { status: 'transcribing' } };
 
     case 'text':
@@ -119,8 +128,8 @@ export function statusText(state: PanelState): string {
     case 'ready':
       return '';
     case 'downloading':
-      if (phase.totalMegabytes === undefined) return `Descargando el modelo de voz: ${phase.megabytes} MB`;
-      return `Descargando el modelo de voz: ${phase.megabytes} de ${phase.totalMegabytes} MB`;
+      if (phase.progress === null) return 'Descargando el modelo de voz…';
+      return `Descargando el modelo de voz: ${phase.progress.megabytes} de ${phase.progress.totalMegabytes} MB`;
     case 'preparing':
       return 'Preparando…';
     case 'transcribing':
@@ -150,6 +159,32 @@ export function noticeText(state: PanelState): string | null {
     default:
       return captureEndText(end.reason);
   }
+}
+
+/** Lo que hace el botón principal del panel. */
+export type PanelAction = 'start' | 'retry' | 'cancel-download' | 'stop';
+
+/** Qué botón principal toca en cada momento, y si se puede pulsar. */
+export function mainButton(state: PanelState): { action: PanelAction; enabled: boolean } {
+  const { phase } = state;
+  switch (phase.status) {
+    case 'ready':
+      // Tras una descarga que no se completa se ofrece «Reintentar», que hace lo mismo que «Iniciar».
+      return { action: phase.end?.reason === 'download-failed' ? 'retry' : 'start', enabled: true };
+    case 'downloading':
+      return { action: 'cancel-download', enabled: true };
+    case 'preparing':
+      return { action: 'start', enabled: false };
+    case 'transcribing':
+      return { action: 'stop', enabled: true };
+    case 'stopping':
+      return { action: 'stop', enabled: false };
+  }
+}
+
+/** «Volver a descargar» se ofrece cuando el modelo guardado no arranca (spec `modelo-de-voz`). */
+export function offersRedownload(state: PanelState): boolean {
+  return state.phase.status === 'ready' && state.phase.end?.reason === 'model-failed';
 }
 
 /** «Limpiar» se ofrece sin nada en marcha y con texto que quitar. */

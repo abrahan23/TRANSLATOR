@@ -1,3 +1,4 @@
+import { modelFiles } from '@/src/model/catalog';
 import type { EngineEvent, Fragment, ModelSize, TranscriptionEngine } from '../types';
 
 // Adaptador de Moonshine (design.md, D2). Las interfaces de abajo describen lo que aquí se usa del
@@ -22,12 +23,12 @@ export interface MoonshineListener {
 
 /** El worker de Moonshine, visto desde la página (`SttWorkerHost` en el paquete). */
 export interface MoonshineWorkerHost {
-  onProgress?: (transcriberId: string, loaded: number, total: number | undefined, file: string) => void;
   loadTranscriber(config: {
     transcriberId: string;
     modelArch: number;
     options?: Record<string, string>;
-    source: { kind: 'catalog'; language: string };
+    /** Dirección de cada fichero del modelo, por el nombre con que Moonshine lo conoce. */
+    source: { kind: 'urls'; files: Record<string, string> };
   }): Promise<void>;
   createStream(transcriberId: string, streamId: string, options?: { updateInterval?: number }): Promise<void>;
   setListener(streamId: string, listener: MoonshineListener): void;
@@ -104,11 +105,6 @@ export interface MoonshineEngineOptions {
    */
   warmUp?: () => Promise<Float32Array>;
   /**
-   * Provisional: de momento el modelo lo descarga el propio paquete al cargarlo, y este es su
-   * progreso. Desaparece cuando la descarga pase al módulo propio (design.md, D3).
-   */
-  onDownloadProgress?: (loadedBytes: number, totalBytes: number | undefined) => void;
-  /**
    * Cada cuántos segundos de audio actualiza Moonshine el texto. Sin valor, lo que trae el paquete
    * (0,5 s). Solo lo cambia la medición de la versión de desarrollo.
    */
@@ -179,16 +175,21 @@ export function createMoonshineEngine(
         small: moonshine.ModelArch.SmallStreaming,
         medium: moonshine.ModelArch.MediumStreaming,
       };
+      // Moonshine busca cada fichero por su dirección en la caché donde `src/model/` los guarda
+      // (design.md, D3): con el modelo descargado, la carga no usa la red y lleva el mismo límite que
+      // el resto de llamadas al worker.
+      const files = Object.fromEntries(modelFiles(size).map((file) => [file.name, file.url]));
       const created = new moonshine.SttWorkerHost();
-      created.onProgress = (_id, loaded, total) => options.onDownloadProgress?.(loaded, total);
       try {
-        await created.loadTranscriber({
-          transcriberId: TRANSCRIBER_ID,
-          modelArch: archBySize[size],
-          // El motor tiene su propio intervalo mínimo: hay que cambiarlo aquí y en el flujo de audio.
-          ...(interval ? { options: { transcription_interval: String(interval) } } : {}),
-          source: { kind: 'catalog', language: 'en' },
-        });
+        await answered(
+          created.loadTranscriber({
+            transcriberId: TRANSCRIBER_ID,
+            modelArch: archBySize[size],
+            // El motor tiene su propio intervalo mínimo: hay que cambiarlo aquí y en el flujo de audio.
+            ...(interval ? { options: { transcription_interval: String(interval) } } : {}),
+            source: { kind: 'urls', files },
+          }),
+        );
         if (options.warmUp) await warmUp(created, await options.warmUp());
       } catch (error) {
         created.close();

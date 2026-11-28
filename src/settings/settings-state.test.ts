@@ -138,15 +138,20 @@ describe('«Descargar ahora»', () => {
 describe('descarga en marcha', () => {
   const downloading = [...opened('small'), { type: 'download-started', size: 'small' } as const];
 
-  it('al empezar muestra cero del total y ofrece «Cancelar»', () => {
+  it('al empezar, mientras no se sabe cuánto lleva, no da ningún número y ofrece «Cancelar»', () => {
     const state = after(...downloading);
-    expect(row(state, 'small').status).toBe('Descargando: 0 de 165 MB');
+    expect(row(state, 'small').status).toBe('Descargando…');
     expect(row(state, 'small').action).toBe('cancel');
   });
 
   it('muestra cuánto lleva descargado del total', () => {
     const state = after(...downloading, { type: 'download-progress', size: 'small', megabytes: 42 });
     expect(row(state, 'small').status).toBe('Descargando: 42 de 165 MB');
+  });
+
+  it('si el primer aviso dice que no hay nada guardado, muestra cero del total', () => {
+    const state = after(...downloading, { type: 'download-progress', size: 'small', megabytes: 0 });
+    expect(row(state, 'small').status).toBe('Descargando: 0 de 165 MB');
   });
 
   it('no cambia lo que se ve de los otros tamaños', () => {
@@ -173,7 +178,7 @@ describe('descarga en marcha', () => {
 
   it('sigue a la vista con «Cancelar» aunque se elija otro tamaño', () => {
     const state = after(...downloading, { type: 'chosen', size: 'tiny' });
-    expect(row(state, 'small').status).toBe('Descargando: 0 de 165 MB');
+    expect(row(state, 'small').status).toBe('Descargando…');
     expect(row(state, 'small').action).toBe('cancel');
   });
 
@@ -234,9 +239,9 @@ describe('descarga que no se completa', () => {
     expect(row(state, 'medium').failure).toBeNull();
   });
 
-  it('al reintentar vuelve a mostrar el progreso, sin la explicación del fallo', () => {
+  it('al reintentar vuelve a aparecer como descarga en marcha, sin la explicación del fallo', () => {
     const state = after(...downloading, failed('unreachable'), { type: 'download-started', size: 'small' });
-    expect(row(state, 'small').status).toBe('Descargando: 0 de 165 MB');
+    expect(row(state, 'small').status).toBe('Descargando…');
     expect(row(state, 'small').failure).toBeNull();
     expect(row(state, 'small').action).toBe('cancel');
   });

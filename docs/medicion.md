@@ -538,6 +538,78 @@ Matices:
   vez. A la primera, 50 hicieron fallar alguna prueba; con tres comprobaciones más, las 53. El cableado
   del panel no tiene pruebas automáticas: es lo que se ha recorrido en Chrome.
 
+## 4.2 — La secuencia de «Iniciar»
+
+Fecha: 2026-11-27. Chrome 158.0.8127.37 sin ventana, la extensión compilada, un perfil vacío y el servidor
+real de Moonshine. Cuatro pasadas sobre el mismo perfil, cerrando Chrome entre una y otra. Los escenarios de
+la spec, uno a uno, están en `docs/qa-manual.md`.
+
+| Pasada | Qué recorre | Comprobaciones cumplidas |
+|---|---|---|
+| 1 | Perfil vacío: sin conexión, progreso, «Cancelar», los tres cortes, reintento, modelo guardado y sin conexión | 35 de 36; la que falló, repetida aparte: 10 de 10 |
+| 2 | Tras reiniciar: modelo dañado, «Volver a descargar», descarga empezada en los ajustes, pestaña sin permiso, tamaño elegido | 32 de 35; las tres que fallaron, repetidas aparte: 8 de 8 |
+| 3 | Small elegido: descarga y captura con Small | 10 de 10 |
+| 4 | Tras reiniciar con Small elegido | 6 de 6 |
+| Tarea 3.4, repetida con el panel nuevo | Fin de la captura y pestañas que no se pueden capturar | 51 de 51 |
+| Tarea 4.1, repetida con el panel nuevo | Texto del panel | 38 de 38 |
+
+Las cuatro comprobaciones que fallaron a la primera eran de la comprobación, no del panel:
+
+- Una preguntaba también a los workers del motor de los dos pasos anteriores, que Chrome estaba cerrando. El
+  del paso en curso contestaba bien.
+- Una esperaba que el panel cambiase el título al pasar la pestaña a otra página. No lo cambia: es el BL-54,
+  ya anotado.
+- Dos esperaban que el aviso desapareciese con el nuevo clic en el icono. Se queda hasta pulsar «Iniciar»: es
+  el BL-57, ya anotado. Corregidas para mirar lo de esta tarea: que después de ese clic «Iniciar» transcribe.
+
+| Qué se mira | Resultado |
+|---|---|
+| «Iniciar» sin conexión y sin modelo | Aviso y «Reintentar» a los 0,03 s. La única petición, la del primer fichero, falla sin respuesta. |
+| Estados de una descarga | «Preparando…» (unos milisegundos) → «Descargando el modelo de voz…» → «N de 51 MB» → «Preparando…» → «Transcribiendo» |
+| Progreso con la red a 2 MB/s | De 0 a 8 de 51 MB en 5,3 s, megabyte a megabyte y con «Cancelar». Mientras tanto, ninguna pestaña capturada; bloqueos tomados: el de la captura y el de la descarga de Tiny. |
+| «Cancelar» a los 8 MB | «Iniciar» 1 ms después del clic, sin aviso. La petición en curso se corta y no hay ninguna más en 3 s. Quedan 2 ficheros guardados. |
+| Corte con el modo sin conexión, a los 12 MB | Chrome termina el fichero en curso (35 de 51 MB) y falla al pedir el siguiente. Aviso y «Reintentar» 1,8 s después del corte. Quedan 3 ficheros. |
+| Los datos dejan de llegar, a los 38 MB | 30,02 s hasta «…se ha cortado antes de terminar.» |
+| El servidor no contesta (1 byte por segundo) | 30,01 s hasta el aviso de falta de conexión con el servidor |
+| «Reintentar» con conexión | Pide solo los 4 ficheros que faltan (16 MB). «Transcribiendo» a los 3,5 s: 2,9 s de descarga y 0,6 s de «Preparando…». |
+| De «Iniciar» a «Transcribiendo», con Tiny guardado | Entre 0,30 y 0,64 s en ocho arranques, tres de ellos sin conexión. Ninguna petición al servidor. |
+| Sin conexión de verdad | `navigator.onLine` es falso y una petición de prueba al servidor del modelo falla desde la página y desde el worker del motor (`ERR_INTERNET_DISCONNECTED`) |
+| Modelo dañado | Aviso y «Volver a descargar» a los 0,14 s, sin pasar por «Descargando» |
+| «Volver a descargar», con la red a 8 MB/s | 7 peticiones, de 0 a 51 MB, «Transcribiendo» a los 7,2 s. El fichero dañado vuelve a medir 7 675 440 bytes. |
+| Descarga empezada en los ajustes, a 0,7 MB/s | El panel se suma en 0,02 s y dice «44 de 51 MB», lo mismo que la fila de los ajustes. Una sola petición, la de los ajustes. «Transcribiendo» a los 11,7 s. |
+| «Cancelar» en el panel, con la descarga de los ajustes | Panel listo en 0,02 s. La fila de los ajustes vuelve a «Pendiente de descarga» sin fallo y su petición queda cortada. |
+| Pestaña sin permiso y modelo incompleto | El aviso llega cuando termina la descarga frenada (a los 6,7 y a los 10,3 s), no antes. El modelo queda guardado. |
+| Small, primera vez | 165 489 086 bytes en 7 ficheros, en 20,1 s. «Transcribiendo» a los 20,8 s, con 0,7 s de «Preparando…». |
+| De «Iniciar» a «Transcribiendo», con Small guardado | 0,63 s, y 0,73 s tras reiniciar Chrome |
+| Primer texto desde que se reanuda el audio | Entre 1,2 y 1,9 s en nueve capturas, con Tiny y con Small; 0,6 s en otra. No es el retardo por palabra (tarea 4.4): el audio se reanuda donde se había parado. |
+| Al final de cada pasada | Ninguna pestaña capturada y ningún bloqueo tomado |
+
+Matices:
+
+- **La pasada del 2026-11-26 se quedó parada y no dejó resultado.** El script daba una orden de red al worker
+  del motor mientras Chrome lo cerraba, y esa orden no recibe respuesta nunca. No era de la extensión. La
+  orden sobraba: el modo sin conexión de la página ya alcanza al worker. Desde entonces cada orden a Chrome
+  tiene un límite y el script deja escrito por dónde va.
+- Al pulsar «Iniciar» el panel dice «Preparando…» unos milisegundos antes de «Descargando…»: es el rato en
+  que toma el bloqueo y mira qué hay guardado.
+- Con el panel a 360 px, «Descargando el modelo de voz: 8 de 51 MB» ocupa dos líneas junto al botón (BL-65).
+- Durante la descarga del panel, los ajustes dicen «Hay una transcripción en marcha» (BL-63).
+- Con el modelo guardado el panel ya no dice «Descargando» en ningún arranque (BL-55).
+- El worker del motor sigue apareciendo en las herramientas de Chrome unos 2 s después de «Detener». El
+  código lo termina en el acto; el panel ya está listo y no queda nada capturando.
+- Solo con pruebas automáticas, sin ver en Chrome: el límite de 15 s en la carga del motor (BL-50), la fila
+  de los ajustes sin número hasta el primer aviso (BL-53), un «Cancelar» que llega justo al terminar la
+  descarga y el cierre del panel a mitad de una descarga.
+- Sin recorrer: el tamaño Medium, la falta de espacio, el servidor que responde con un error, y el panel y
+  los ajustes esperando la misma descarga cuando falla. Todo es con la versión normal y sin ventana.
+- Entre todas las pasadas se han bajado del servidor de Moonshine unos 350 MB: Tiny entero unas tres veces,
+  parte en trozos, y Small una vez.
+- Pruebas automáticas: 47 nuevas en `src/panel/start-sequence.test.ts`, con módulos simulados y el estado
+  real del panel, y 18 más en `src/panel/panel-state.test.ts` (ya son 72). Para comprobar que detectan
+  errores se cambió el código de 91 formas distintas, una cada vez. A la primera, 85 hicieron fallar alguna
+  prueba; con cinco pruebas más, las 91. El cableado del panel no tiene pruebas automáticas: es lo que se ha
+  recorrido en Chrome.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el
@@ -545,7 +617,8 @@ Matices:
 2. Clic con el ratón en el icono e «Iniciar» en `chrome://extensions` y en la tienda de extensiones: el
    panel dice que esa página no se puede transcribir y no captura (tarea 3.4; con el clic simulado ya está
    visto, salvo la tienda).
-3. Arrancar con el Wi-Fi apagado (entra en la tarea 4.2).
+3. Arrancar con el Wi-Fi apagado. En la tarea 4.2 se ha visto con el modo sin conexión de Chrome, que no es
+   lo mismo.
 4. Dos clics seguidos con el ratón en el icono: el panel sigue abierto (tarea 3.2).
 5. Abrir el panel desde el menú de paneles laterales de Chrome, sin clic en el icono: pide hacer clic en
    el icono (tarea 3.2).

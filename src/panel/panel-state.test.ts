@@ -7,7 +7,9 @@ import {
   MODEL_FAILED_TEXT,
   canClear,
   initialPanel,
+  mainButton,
   noticeText,
+  offersRedownload,
   reducePanel,
   statusText,
   type PanelEnd,
@@ -21,11 +23,14 @@ const fragment = (id: string, text: string): Fragment => ({ id, text, audioEndSe
 
 const text = (final: Fragment[], provisional: Fragment[]): PanelEvent => ({ type: 'text', final, provisional });
 
-const progress = (loadedBytes: number, totalBytes?: number): PanelEvent => ({
+const progress = (loadedBytes: number, totalBytes: number): PanelEvent => ({
   type: 'download-progress',
   loadedBytes,
   totalBytes,
 });
+
+/** «Iniciar» con el modelo sin guardar, hasta que empieza su descarga. */
+const downloading: PanelEvent[] = [{ type: 'start' }, { type: 'download-started' }];
 
 const ended = (end: PanelEnd): PanelEvent => ({ type: 'ended', end });
 
@@ -45,7 +50,8 @@ const stopping: PanelEvent[] = [...capturing, { type: 'stop' }];
 /** Cada momento en que hay algo en marcha. */
 const ACTIVE: Record<string, PanelEvent[]> = {
   preparando: [{ type: 'start' }],
-  descargando: [{ type: 'start' }, progress(12_000_000, 51_000_000)],
+  'descargando, sin saber cuánto lleva': downloading,
+  descargando: [...downloading, progress(12_000_000, 51_000_000)],
   transcribiendo: capturing,
   deteniendo: stopping,
 };
@@ -64,28 +70,42 @@ describe('de «Iniciar» a «Transcribiendo»', () => {
     expect(statusText(state)).toBe('Preparando…');
   });
 
-  it('si el modelo se descarga, dice cuánto lleva', () => {
-    const state = after({ type: 'start' }, progress(12_400_000, 51_000_000));
-    expect(state.phase).toEqual({ status: 'downloading', megabytes: 12, totalMegabytes: 51 });
+  it('si el modelo no está guardado, dice que lo descarga, sin número hasta el primer aviso', () => {
+    const state = after(...downloading);
+    expect(state.phase).toEqual({ status: 'downloading', progress: null });
+    expect(statusText(state)).toBe('Descargando el modelo de voz…');
+  });
+
+  it('con el primer aviso de la descarga dice cuánto lleva del total', () => {
+    const state = after(...downloading, progress(12_400_000, 51_000_000));
+    expect(state.phase).toEqual({ status: 'downloading', progress: { megabytes: 12, totalMegabytes: 51 } });
     expect(statusText(state)).toBe('Descargando el modelo de voz: 12 de 51 MB');
     expect(statusText(reducePanel(state, progress(30_600_000, 51_000_000)))).toBe(
       'Descargando el modelo de voz: 31 de 51 MB',
     );
   });
 
-  it('mientras no se sabe cuánto ocupa la descarga, dice solo lo que lleva', () => {
-    expect(statusText(after({ type: 'start' }, progress(12_400_000)))).toBe('Descargando el modelo de voz: 12 MB');
+  it('si el primer aviso dice que no hay nada guardado, muestra cero del total', () => {
+    expect(statusText(after(...downloading, progress(0, 51_000_000)))).toBe('Descargando el modelo de voz: 0 de 51 MB');
   });
 
   it('un aviso de progreso que no cambia lo que se ve no cambia el estado', () => {
-    const state = after({ type: 'start' }, progress(12_400_000, 51_000_000));
+    const state = after(...downloading, progress(12_400_000, 51_000_000));
     expect(reducePanel(state, progress(12_449_999, 51_000_000))).toBe(state);
     expect(reducePanel(state, progress(12_400_000, 52_000_000))).not.toBe(state);
+    expect(reducePanel(state, progress(13_400_000, 51_000_000))).not.toBe(state);
   });
 
   it('terminada la descarga vuelve a «Preparando»', () => {
-    const state = after({ type: 'start' }, progress(51_000_000, 51_000_000), { type: 'download-done' });
+    const state = after(...downloading, progress(51_000_000, 51_000_000), { type: 'download-done' });
     expect(state.phase).toEqual({ status: 'preparing' });
+    expect(after(...downloading, { type: 'download-done' }).phase).toEqual({ status: 'preparing' });
+  });
+
+  it('con el modelo ya guardado no dice que descarga, aunque llegue un aviso de progreso', () => {
+    const state = after({ type: 'start' });
+    expect(reducePanel(state, progress(51_000_000, 51_000_000))).toBe(state);
+    expect(statusText(state)).toBe('Preparando…');
   });
 
   it('pasa a «Transcribiendo» cuando Chrome entrega el audio', () => {
@@ -94,9 +114,13 @@ describe('de «Iniciar» a «Transcribiendo»', () => {
     expect(statusText(state)).toBe('Transcribiendo');
   });
 
-  it('pasa a «Transcribiendo» aunque lo último que se supo fuera de la descarga', () => {
-    const state = after({ type: 'start' }, progress(51_000_000, 51_000_000), { type: 'capture-started' });
-    expect(state.phase).toEqual({ status: 'transcribing' });
+  it('mientras dura la descarga no pasa a «Transcribiendo»', () => {
+    for (const events of [downloading, [...downloading, progress(51_000_000, 51_000_000)]]) {
+      const state = after(...events);
+      expect(reducePanel(state, { type: 'capture-started' })).toBe(state);
+    }
+    const done = after(...downloading, { type: 'download-done' }, { type: 'capture-started' });
+    expect(done.phase).toEqual({ status: 'transcribing' });
   });
 
   it('el silencio no cambia nada: sigue transcribiendo', () => {
@@ -118,11 +142,17 @@ describe('de «Iniciar» a «Transcribiendo»', () => {
   it('fuera de «Iniciar», los avisos de la descarga no hacen nada', () => {
     for (const events of [[], capturing, stopping]) {
       const state = after(...events);
+      expect(reducePanel(state, { type: 'download-started' })).toBe(state);
       expect(reducePanel(state, progress(1_000_000, 51_000_000))).toBe(state);
       expect(reducePanel(state, { type: 'download-done' })).toBe(state);
     }
     const preparing = after({ type: 'start' });
     expect(reducePanel(preparing, { type: 'download-done' })).toBe(preparing);
+  });
+
+  it('una descarga que ya se ve no vuelve a empezar de cero', () => {
+    const state = after(...downloading, progress(12_000_000, 51_000_000));
+    expect(reducePanel(state, { type: 'download-started' })).toBe(state);
   });
 
   it('el aviso de que Chrome entrega el audio solo cuenta mientras se prepara', () => {
@@ -232,7 +262,7 @@ describe('fin de lo que empezó «Iniciar»', () => {
   });
 
   it('una descarga cancelada vuelve a listo sin aviso', () => {
-    const state = after({ type: 'start' }, progress(12_000_000, 51_000_000), ended({ reason: 'download-cancelled' }));
+    const state = after(...downloading, progress(12_000_000, 51_000_000), ended({ reason: 'download-cancelled' }));
     expect(state.phase).toEqual({ status: 'ready', end: { reason: 'download-cancelled' } });
     expect(noticeText(state)).toBeNull();
   });
@@ -241,7 +271,7 @@ describe('fin de lo que empezó «Iniciar»', () => {
     'una descarga que no se completa (%s) dice por qué',
     (failure) => {
       const state = after(
-        { type: 'start' },
+        ...downloading,
         progress(12_000_000, 51_000_000),
         ended({ reason: 'download-failed', failure }),
       );
@@ -286,7 +316,7 @@ describe('fin de lo que empezó «Iniciar»', () => {
 
   it('el fin se puede pedir también mientras se prepara o se descarga', () => {
     expect(after({ type: 'start' }, { type: 'stop' }).phase).toEqual({ status: 'stopping' });
-    expect(after({ type: 'start' }, progress(1_000_000), { type: 'stop' }).phase).toEqual({ status: 'stopping' });
+    expect(after(...downloading, { type: 'stop' }).phase).toEqual({ status: 'stopping' });
   });
 });
 
@@ -342,6 +372,67 @@ describe('«Limpiar»', () => {
   it('después de limpiar, una captura nueva empieza arriba, sin separación', () => {
     const state = after(...capture('First call.'), { type: 'clear' }, ...capture('Second call.'));
     expect(state.transcript.captures).toEqual([[fragment('1', 'Second call.')]]);
+  });
+});
+
+describe('botones', () => {
+  it('listo ofrece «Iniciar»', () => {
+    expect(mainButton(initialPanel)).toEqual({ action: 'start', enabled: true });
+    expect(mainButton(after(...capture('Good morning.')))).toEqual({ action: 'start', enabled: true });
+  });
+
+  it('mientras se prepara, «Iniciar» sigue a la vista pero no se puede pulsar', () => {
+    expect(mainButton(after({ type: 'start' }))).toEqual({ action: 'start', enabled: false });
+    expect(mainButton(after(...downloading, { type: 'download-done' }))).toEqual({ action: 'start', enabled: false });
+  });
+
+  it('mientras se descarga ofrece «Cancelar»', () => {
+    expect(mainButton(after(...downloading))).toEqual({ action: 'cancel-download', enabled: true });
+    expect(mainButton(after(...downloading, progress(12_000_000, 51_000_000)))).toEqual({
+      action: 'cancel-download',
+      enabled: true,
+    });
+  });
+
+  it('mientras transcribe ofrece «Detener», que no se puede pulsar dos veces', () => {
+    expect(mainButton(after(...capturing))).toEqual({ action: 'stop', enabled: true });
+    expect(mainButton(after(...stopping))).toEqual({ action: 'stop', enabled: false });
+  });
+
+  it('tras cancelar la descarga vuelve a ofrecer «Iniciar»', () => {
+    const state = after(...downloading, ended({ reason: 'download-cancelled' }));
+    expect(mainButton(state)).toEqual({ action: 'start', enabled: true });
+  });
+
+  it.each<DownloadFailure>(['unreachable', 'server', 'interrupted', 'storage'])(
+    'tras una descarga que no se completa (%s) ofrece «Reintentar»',
+    (failure) => {
+      const state = after(...downloading, ended({ reason: 'download-failed', failure }));
+      expect(mainButton(state)).toEqual({ action: 'retry', enabled: true });
+      expect(offersRedownload(state)).toBe(false);
+    },
+  );
+
+  it('«Reintentar» deja de ofrecerse al volver a empezar o al cambiar de pestaña', () => {
+    const failed = after(...downloading, ended({ reason: 'download-failed', failure: 'unreachable' }));
+    expect(mainButton(reducePanel(failed, { type: 'start' }))).toEqual({ action: 'start', enabled: false });
+    expect(mainButton(reducePanel(failed, { type: 'target-changed' }))).toEqual({ action: 'start', enabled: true });
+  });
+
+  it('si el modelo guardado no arranca ofrece «Volver a descargar», además de «Iniciar»', () => {
+    const state = after({ type: 'start' }, ended({ reason: 'model-failed' }));
+    expect(offersRedownload(state)).toBe(true);
+    expect(mainButton(state)).toEqual({ action: 'start', enabled: true });
+  });
+
+  it('«Volver a descargar» solo se ofrece por un modelo que no arranca, y hasta que se intenta otra cosa', () => {
+    expect(offersRedownload(initialPanel)).toBe(false);
+    expect(offersRedownload(after(...capturing, ended({ reason: 'engine-failed' })))).toBe(false);
+    expect(offersRedownload(after({ type: 'start' }, ended({ reason: 'start-failed', text: 'x' })))).toBe(false);
+    const failed = after({ type: 'start' }, ended({ reason: 'model-failed' }));
+    expect(offersRedownload(reducePanel(failed, { type: 'start' }))).toBe(false);
+    expect(offersRedownload(reducePanel(failed, { type: 'target-changed' }))).toBe(false);
+    for (const events of Object.values(ACTIVE)) expect(offersRedownload(after(...events))).toBe(false);
   });
 });
 
