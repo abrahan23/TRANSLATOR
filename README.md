@@ -58,10 +58,13 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
    pasa a «Cancelar». Al terminar, la transcripción empieza sola. Después empieza en menos de un
    segundo.
 4. El texto aparece en el panel mientras se habla: en cursiva y gris mientras la frase sigue abierta,
-   en normal cuando queda cerrada. La pestaña se sigue oyendo.
-5. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
+   en normal cuando queda cerrada. La pestaña se sigue oyendo. Mientras se captura, el panel lo
+   avisa arriba y recuerda que se transcribe en este ordenador y no se envía a ningún sitio.
+5. La vista sigue al texto nuevo. Si subes a releer, deja de moverse y aparece el botón «Ir al
+   texto más reciente» para volver al final.
+6. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
    separado por una línea.
-6. «Limpiar» quita todo el texto del panel. Solo se puede pulsar con la transcripción detenida.
+7. «Limpiar» quita todo el texto del panel. Solo se puede pulsar con la transcripción detenida.
 
 El clic en el icono es lo que da permiso a la extensión sobre esa pestaña: si quieres transcribir
 otra, haz clic en el icono estando en ella. Si la pestaña pasa a otro sitio web antes de pulsar

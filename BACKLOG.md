@@ -859,3 +859,16 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   - **B. Un texto más corto** junto al botón («Descargando: 8 de 51 MB»), como en los ajustes.
   - **C. Poner el texto del estado en su propia línea,** debajo de los botones.
 - **Cuándo retomarla:** en la tarea 4.3, con la interfaz del panel.
+
+### BL-66 — El botón para volver al final tapa parte del texto
+
+- **Estado:** Pendiente. Es solo de aspecto.
+- **Qué se ha visto** (2026-11-28, `docs/medicion.md`, 4.3): «Ir al texto más reciente» flota sobre la parte
+  baja de la zona del texto y tapa un trozo de una o dos líneas mientras está a la vista. Solo aparece cuando
+  el usuario ha subido a releer, y lo que tapa no es lo que está leyendo.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. Es lo habitual en las aplicaciones de mensajes.
+  - **B. Ponerlo en una franja propia,** debajo del texto: no tapa nada, pero la zona del texto encoge y se
+    mueve cada vez que el botón aparece o desaparece.
+  - **C. Hacerlo más pequeño** (una flecha en una esquina): tapa menos y se entiende peor.
+- **Cuándo retomarla:** si molesta al validar con llamadas reales.

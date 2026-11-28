@@ -610,6 +610,45 @@ Matices:
   prueba; con cinco pruebas más, las 91. El cableado del panel no tiene pruebas automáticas: es lo que se ha
   recorrido en Chrome.
 
+## 4.3 — La interfaz del panel
+
+Fecha: 2026-11-28. Chrome 158.0.8127.37 sin ventana, la extensión compilada y un perfil que ya tiene Tiny
+guardado. No se descarga nada. El panel mide 360 × 440 px, para que el texto desborde la vista en un minuto.
+Pasada final: 33 comprobaciones cumplidas de 33. Después se repitieron las de las tareas 3.4 y 4.1 con el
+panel nuevo: 51 de 51 y 38 de 38. Los escenarios, uno a uno, están en `docs/qa-manual.md`.
+
+De la tarea ya estaban hechos el título de la pestaña, el aviso de solo inglés, el aspecto del texto
+provisional y la vista que sigue al texto. Lo nuevo: el aviso de captura dice también que se transcribe en
+este ordenador y que no se envía a ningún sitio, y hay un botón para volver al texto más reciente.
+
+| Qué se mira | Resultado |
+|---|---|
+| Aviso de captura | Texto completo, entero dentro de la cabecera, por encima de la zona del texto. Desaparece 2 ms después del clic en «Detener» y 0,05 s después de cerrarse la pestaña. |
+| Aviso de solo inglés | A la vista antes, durante y después de la captura. Ningún selector en el panel. |
+| Lectura en directo | 257 lecturas en 65 s, con el texto pasando por 12 alturas distintas: la vista, siempre a 0 px del final |
+| Subir a releer | Con la rueda del ratón. Llegan 61 letras nuevas en 3,6 s: la posición de la vista no cambia y no hay ningún desplazamiento. La distancia al final pasa de 274 a 289 px. |
+| Botón «Ir al texto más reciente» | Aparece al subir; lleva a 0 px del final y desaparece. No aparece a 20 px del final. |
+| Zona del texto que cambia de alto | Al quitarse el aviso de captura crece de 268 a 304 px; al cambiar el tamaño del panel pasa a 214 px. La vista sigue a 0 px del final. |
+| «Iniciar» estando subido a releer | La vista va al final al empezar la captura (0 px) y el botón desaparece |
+| Botón en panel estrecho | Entre los 105 y los 255 px a 360 de ancho; entre los 85 y los 235 a 320. La página no se sale de ancho. |
+| Al final | Ninguna pestaña capturada y ningún bloqueo tomado |
+
+Matices:
+
+- **Hicieron falta cuatro pasadas.** La primera, con el botón recién hecho, dio 29 de 29. Al afinar que una
+  captura nueva lleve la vista al final en el acto, la comprobación nueva falló dos veces por lo mismo: la
+  vista bajaba, pero un instante después aparecía el aviso de captura, la zona del texto encogía 36 px y la
+  última línea quedaba tapada hasta el siguiente texto. Era un defecto del panel, no de la comprobación. Ahora
+  la vista se recoloca cada vez que el panel se repinta y cuando cambia el tamaño del panel.
+- El botón flota sobre las últimas líneas visibles y tapa un trozo de una o dos mientras está a la vista
+  (BL-66).
+- El botón se ofrece siempre que la vista está a más de 40 px del final, también con la captura detenida. La
+  spec lo pide cuando llega texto nuevo; así está ya puesto cuando llega.
+- Sin pruebas automáticas nuevas: lo cambiado es cómo se pinta y cómo se desplaza la vista, y eso es lo
+  recorrido en Chrome. Las 465 pruebas siguen en verde.
+- Sin recorrer: desplazarse con el teclado o arrastrando la barra, en un Chrome con ventana. Todo es con la
+  versión normal; la de desarrollo no se ha pasado por Chrome en esta tarea.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

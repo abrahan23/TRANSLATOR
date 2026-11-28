@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { holdCaptureLock, watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
 import { startTabCapture } from '@/src/audio/tab-capture';
@@ -40,6 +40,11 @@ const WARM_UP_URL = new URL('/warm-up.wav', location.href).href;
 /** A menos de esta distancia del final, la vista sigue al texto nuevo. */
 const FOLLOW_MARGIN_PX = 40;
 
+/** El usuario está al final del texto, o tan cerca que se le sigue llevando al texto nuevo. */
+function atEnd(box: HTMLElement): boolean {
+  return box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_MARGIN_PX;
+}
+
 // Medición de comprobación (design.md, D11): solo existe en la versión de desarrollo. Una medición
 // automática la lee de `translatorWordLog`; a mano se copia con el botón «Copiar medición».
 const wordLog = import.meta.env.MODE === 'development' ? createWordLog() : null;
@@ -60,13 +65,16 @@ export default function App() {
   const targetTracker = useRef<TargetTabTracker | null>(null);
   const captureWatch = useRef<CaptureWatch | null>(null);
   const textBox = useRef<HTMLElement>(null);
+  // La vista sigue al texto nuevo mientras el usuario no haya subido a releer. `followText` es lo que
+  // vale en cada momento; `following` es su copia para pintar el control de volver al final.
   const followText = useRef(true);
+  const [following, setFollowing] = useState(true);
   // Lo que pasa entre «Iniciar» y el fin (design.md, D5): descarga si falta, motor y captura.
   const [sequence] = useState(() =>
     createStartSequence({
       dispatch(event) {
-        // Con cada captura nueva, la vista vuelve a seguir al texto.
-        if (event.type === 'capture-started') followText.current = true;
+        // Con cada captura nueva, la vista vuelve al final y sigue otra vez al texto.
+        if (event.type === 'capture-started') goToLatest();
         dispatch(event);
       },
       chosenSize: () => readModelSize(),
@@ -114,14 +122,43 @@ export default function App() {
 
   useEffect(() => {
     wordLog?.observe(state.transcript, Date.now());
-    const box = textBox.current;
-    if (box && followText.current) box.scrollTop = box.scrollHeight;
   }, [state.transcript]);
+
+  // Cada vez que el panel se repinta: llega texto, o un aviso de la cabecera aparece o desaparece y
+  // cambia el alto de la zona del texto. Si la vista seguía al texto, sigue al final.
+  useLayoutEffect(() => {
+    const box = textBox.current;
+    if (!box) return;
+    if (followText.current) box.scrollTop = box.scrollHeight;
+    // Si el texto se acorta (con «Limpiar», por ejemplo) y ya no queda nada por debajo, no hay a dónde volver.
+    else if (atEnd(box)) follow(true);
+  });
+
+  useEffect(() => {
+    const box = textBox.current;
+    if (!box) return;
+    // Lo mismo cuando es el usuario quien cambia el tamaño del panel.
+    const observer = new ResizeObserver(() => {
+      if (followText.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  function follow(value: boolean) {
+    followText.current = value;
+    setFollowing(value);
+  }
 
   function onScroll() {
     const box = textBox.current;
-    if (!box) return;
-    followText.current = box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_MARGIN_PX;
+    if (box) follow(atEnd(box));
+  }
+
+  function goToLatest() {
+    const box = textBox.current;
+    if (box) box.scrollTop = box.scrollHeight;
+    follow(true);
   }
 
   const { transcript } = state;
@@ -165,7 +202,12 @@ export default function App() {
             Limpiar
           </button>
         </div>
-        {status === 'transcribing' && <p className="capturing">Se está capturando el audio de esta pestaña.</p>}
+        {status === 'transcribing' && (
+          <p className="capturing">
+            Se está capturando el audio de esta pestaña.{' '}
+            <span className="capturing-where">Se transcribe en este ordenador y no se envía a ningún sitio.</span>
+          </p>
+        )}
         {otherCapture && (
           <p className="other-capture" role="status">
             Ya hay una transcripción en marcha en otra ventana. Para empezar aquí, detenla primero.
@@ -197,21 +239,28 @@ export default function App() {
           </p>
         )}
       </header>
-      <section className="transcript" ref={textBox} onScroll={onScroll}>
-        {!hasText(transcript) && <p className="placeholder">Aquí aparecerá el texto de la llamada.</p>}
-        {transcript.captures.map((capture, index) => (
-          <div className="capture" key={index}>
-            {capture.map((fragment) => (
-              <p key={fragment.id}>{fragment.text}</p>
-            ))}
-          </div>
-        ))}
-        {transcript.provisional.map((fragment) => (
-          <p className="provisional" key={fragment.id}>
-            {fragment.text}
-          </p>
-        ))}
-      </section>
+      <div className="transcript-area">
+        <section className="transcript" ref={textBox} onScroll={onScroll}>
+          {!hasText(transcript) && <p className="placeholder">Aquí aparecerá el texto de la llamada.</p>}
+          {transcript.captures.map((capture, index) => (
+            <div className="capture" key={index}>
+              {capture.map((fragment) => (
+                <p key={fragment.id}>{fragment.text}</p>
+              ))}
+            </div>
+          ))}
+          {transcript.provisional.map((fragment) => (
+            <p className="provisional" key={fragment.id}>
+              {fragment.text}
+            </p>
+          ))}
+        </section>
+        {!following && (
+          <button type="button" className="to-latest" onClick={goToLatest}>
+            Ir al texto más reciente
+          </button>
+        )}
+      </div>
     </main>
   );
 }

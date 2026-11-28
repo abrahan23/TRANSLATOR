@@ -2,16 +2,17 @@
 
 Escenarios de las specs comprobados en un Chrome de verdad, con su resultado y su fecha. De momento están
 los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y en el panel (tarea 4.2), los
-de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y los
-de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1). Los demás se añaden en la tarea 4.7. Lo que
-no se ha podido recorrer está dicho.
+de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y
+sobre el aviso de captura (tarea 4.3), y los de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1),
+el aviso de solo inglés y la vista que sigue al texto (tarea 4.3). Los demás se añaden en la tarea 4.7. Lo
+que no se ha podido recorrer está dicho.
 
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
   tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
-  mismo Chrome.
+  mismo Chrome, y los de la 4.3, el 2026-11-28.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -222,6 +223,28 @@ hay ningún bloqueo tomado. Las medidas están en `docs/medicion.md` (4.2).
 | Fuera de la spec: los ajustes durante la descarga del panel | Correcto, con un matiz | Los tres tamaños salen desactivados, así que no se puede cambiar de tamaño a mitad. El texto que lo explica dice «Hay una transcripción en marcha», aunque todavía solo se está descargando (BL-63). |
 | Falta de espacio para guardar; servidor que responde con un error | Sin recorrer en Chrome | Solo con pruebas automáticas, como en los ajustes. |
 
+## Avisos del panel y vista del texto
+
+Recorrido el 2026-11-28 con Chrome 158.0.8127.37 y el Tiny ya guardado: no se descarga nada. La pestaña
+capturada reproduce el audio de referencia. Son los escenarios de la tarea 4.3. El panel mide 360 × 440 px
+para que el texto desborde pronto la vista. «A la vista» quiere decir que el elemento queda entero dentro
+del panel. Las medidas están en `docs/medicion.md` (4.3).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| Aviso durante la captura (`captura-audio-pestana`) | Cumple | Con la captura en marcha, en la cabecera del panel: «Se está capturando el audio de esta pestaña. Se transcribe en este ordenador y no se envía a ningún sitio.» La cabecera no se desplaza con el texto: después de subir a releer con la rueda del ratón, y con texto nuevo llegando, el aviso sigue entero a la vista. |
+| Aviso al terminar (`captura-audio-pestana`) | Cumple | Con «Detener», el aviso ya no está 2 ms después del clic. Al cerrarse la pestaña capturada, desaparece en 0,05 s y queda el mensaje de que la pestaña se ha cerrado. Las demás condiciones de fin pasan por el mismo sitio del código y no se han repetido una a una. |
+| Aviso del idioma antes de iniciar | Cumple | Al abrir el panel: «Solo se transcriben llamadas en inglés.», a la vista. El panel no tiene ningún selector: ni lista, ni opciones, ni casillas. |
+| Aviso del idioma durante la captura | Cumple | El mismo texto sigue a la vista con la captura en marcha, también después de subir a releer, y después de detenerla. |
+| Lectura en directo | Cumple | Durante 65 s el texto crece hasta el doble de lo que cabe. En 257 lecturas seguidas la vista está siempre al final (a 0 px) y no aparece ningún control. |
+| El usuario relee texto anterior | Cumple | Se sube al principio con la rueda del ratón. Aparece el botón «Ir al texto más reciente», a la vista y dentro del panel. Llega texto nuevo (61 letras en 3,6 s) y la vista no se mueve: ningún desplazamiento. El botón lleva al final y desaparece; con el texto siguiente la vista vuelve a seguir. |
+| Fuera de la spec: desplazamiento pequeño | Correcto | A 20 px del final no aparece el botón y el texto nuevo vuelve a llevar la vista al final. El margen es de 40 px. |
+| Fuera de la spec: cambia el alto de la zona del texto | Correcto | Al aparecer o quitarse un aviso de la cabecera, y al cambiar el tamaño del panel (de 440 a 350 px de alto y de 360 a 300 de ancho), si la vista estaba al final, sigue al final. |
+| Fuera de la spec: releer con la captura detenida, e «Iniciar» | Correcto | El botón aparece también sin captura. Una captura nueva lleva la vista al final en cuanto empieza y el botón desaparece. |
+| Fuera de la spec: «Limpiar» con el botón a la vista | Correcto | El panel queda sin texto y sin botón. |
+| Fuera de la spec: panel estrecho | Correcto | El botón cabe a 360 y a 320 px y la página no se sale de ancho. |
+| Aspecto del texto provisional | Cumple | Cursiva y gris, frente a letra normal en el definitivo. Ya estaba visto en la tarea 4.1. |
+
 ## Pendiente
 
 1. De la tarea 4.2, sin recorrer en Chrome: el tamaño Medium; la falta de espacio y el servidor que responde
@@ -234,3 +257,5 @@ hay ningún bloqueo tomado. Las medidas están en `docs/medicion.md` (4.2).
    el modo sin conexión de Chrome.
 5. Con la tarea 4.5: que el motor falle a mitad de una captura. Se vio en la tarea 3.1 (`docs/medicion.md`)
    y el mensaje no ha cambiado, pero no se ha repetido desde entonces.
+6. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
+   rueda del ratón está vista con el Chrome sin ventana.
