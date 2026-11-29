@@ -743,6 +743,57 @@ Matices:
   una, con tres casos: tras una captura que termina sola el botón vuelve a ser «Iniciar». Se comprobó que
   detecta el error cambiando el código a propósito. Total: 500 pruebas unitarias.
 
+## 4.6 — El registro de diagnóstico y lo que queda guardado
+
+Fecha: 2026-11-28. Chrome 158.0.8127.37 sin ventana y la extensión compilada, con Tiny y Small ya guardados.
+No se descarga nada. Lo que se mira, punto por punto, está en `docs/qa-manual.md`.
+
+| Pasada | Comprobaciones cumplidas |
+|---|---|
+| Captura con Small: lo guardado, la consola y el disco | 20 de 20, dos veces (la primera, 19 de 19, sin el control del disco) |
+| La misma con Tiny | 20 de 20 |
+| Tareas 3.4, 4.1, 4.3 y 4.5, repetidas con el panel nuevo | 51 de 51, 38 de 38, 33 de 33 y 20 de 20 |
+
+| Qué se mira | Resultado |
+|---|---|
+| Líneas del registro en una captura de 17 s | Cuatro: `start`, `capture-started`, `stop` y `ended` |
+| La última, con Small | `ended reason=stopped seconds=17.9 captureSeconds=17.1 textUpdates=21 fragments=7` |
+| De «Iniciar» a la captura, según el registro | 0,7 s con Small y 0,4 s con Tiny |
+| Párrafos del panel y fragmentos del registro | 7 y 7 |
+| Otras líneas en la consola del panel | Ninguna |
+| Consola del worker del motor, de sus 8 hilos y del service worker | Ninguna línea, con Small y con Tiny |
+| `storage.local` | `modelSize: small`. En el perfil de Tiny, vacío: nunca se eligió tamaño |
+| `storage.session` | La pestaña objetivo: su número y su título |
+| Lo demás (`storage.sync`, `localStorage`, `sessionStorage`, cookies, IndexedDB) | Vacío |
+| Caché | Solo `moonshine-models-v1`, con los 7 ficheros del modelo |
+| Frases transcritas en el disco, con Chrome cerrado | Ninguna de las 3, en 859 ficheros (637 MB) con Small y en 1 037 (747 MB) con Tiny |
+| Control de esa búsqueda | El título de la pestaña sí aparece: en el historial y en la caché de Chrome |
+
+Matices:
+
+- **Qué escribe el registro.** Una línea por cada paso entre «Iniciar» y el fin: el tipo de evento, motivos
+  de una lista cerrada (por qué terminó, por qué falló la descarga) y números (segundos, megabytes,
+  cuántas veces llegó texto y cuántos fragmentos quedaron cerrados). El avance de la descarga y los
+  eventos de texto no dan línea: solo se cuentan.
+- **El registro ve pasar los eventos de texto, pero de ellos solo cuenta cuántos llegan.** Lo que no es de
+  la lista sale como `unknown`, y lo que no es un número, como cero. Las pruebas le pasan frases por todos
+  los sitios por donde podrían entrar y comprueban que ninguna palabra sale.
+- **No lleva el detalle técnico de los fallos** (qué fichero, qué respondió el servidor, el mensaje de
+  Chrome). Es lo que fija el diseño (D13) y lo que permite comprobarlo con una prueba. Anotado en BL-71.
+- **Solo anota lo que pasa en el panel entre «Iniciar» y el fin.** «Limpiar», el cambio de pestaña y la
+  página de ajustes no escriben nada.
+- **Moonshine envía a la consola lo que su módulo nativo escriba como error.** En estas pasadas no ha
+  escrito nada. Es código de terceros y la prueba de «único punto» no lo cubre. Anotado en BL-72.
+- **El título de la pestaña sí se guarda:** en `storage.session`, hasta cerrar Chrome, y en el historial de
+  Chrome. No es texto transcrito.
+- **La búsqueda en disco** se hace con Chrome ya cerrado (con la señal de terminar), al menos 7 s después
+  de «Detener». Busca las frases enteras de tres palabras o más, en UTF-8 y en UTF-16. No busca texto
+  comprimido.
+- Pruebas automáticas: 32 en `src/panel/diagnostic-log.test.ts`. Una recorre el código propio (`src/`,
+  `entrypoints/` y `public/`, sin Moonshine) y comprueba que solo el registro escribe en la consola, en un
+  único sitio. Para comprobar que detectan errores se cambió el código de 50 formas, una cada vez: 48
+  hicieron fallar alguna prueba a la primera y, con dos pruebas más, las 50. Total: 544 pruebas.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

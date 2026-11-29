@@ -26,7 +26,7 @@ export type DownloadFailure = 'unreachable' | 'server' | 'interrupted' | 'storag
 export type DownloadResult =
   | { status: 'done' }
   | { status: 'cancelled' }
-  /** `detail` es para el registro de diagnóstico, no para el usuario. */
+  /** `detail` es el detalle técnico, no para el usuario. El registro de diagnóstico no lo anota (BL-71). */
   | { status: 'failed'; reason: DownloadFailure; detail: string };
 
 export interface ModelStore {

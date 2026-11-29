@@ -114,6 +114,12 @@ en el icono de TRANSLATOR → «Opciones».
 - La extensión no pide permiso sobre ningún sitio web: solo `activeTab`, `tabCapture`, `sidePanel`
   y `storage`. Una prueba automática comprueba que esa lista no crece.
 - El texto transcrito vive en la página del panel: no se guarda ni se escribe en ningún registro.
+- Además del modelo de voz, lo único que la extensión guarda es el tamaño elegido y, mientras Chrome
+  sigue abierto, qué pestaña es la de la llamada (su número y su título).
+- En la consola del panel la extensión anota qué pasa y cuánto dura, para diagnosticar fallos. Por
+  ejemplo: `[TRANSLATOR] ended reason=stopped seconds=17.9 captureSeconds=17.1 textUpdates=21
+  fragments=7`. Son tipos de evento, motivos de una lista cerrada y números: nunca texto. Una
+  prueba automática comprueba que nada más escribe en la consola.
 
 ## Cómo funciona
 
@@ -167,7 +173,7 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `src/engine/` | Interfaz del motor de transcripción, adaptador de Moonshine y lectura de la frase de calentamiento. Las pruebas del adaptador usan eventos reales de Moonshine guardados en `recorded-run.json`. |
 | `src/audio/` | Captura del audio de la pestaña y captura única: el bloqueo que el panel toma al pulsar «Iniciar», y cómo saben los ajustes y los demás paneles si hay una captura en marcha. |
 | `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. |
-| `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado) y estimación del retardo, con el aviso de que el ordenador no da abasto. |
+| `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado), estimación del retardo, con el aviso de que el ordenador no da abasto, y registro de diagnóstico (lo único que escribe en la consola; nunca texto). |
 | `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. |
 | `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |

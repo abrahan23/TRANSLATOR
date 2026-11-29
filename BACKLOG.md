@@ -949,3 +949,39 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   - **C. Dar el panel por listo en el acto** y dejar que el motor se cierre por detrás. Lo más rápido para
     el usuario; hay que cuidar que una captura nueva no se cruce con el cierre de la anterior.
 - **Cuándo retomarla:** si aparece en uso real, o al revisar el límite de 15 segundos (BL-68).
+
+### BL-71 — El registro de diagnóstico no lleva el detalle técnico de los fallos
+
+- **Estado:** Pendiente. Decisión tomada al construirlo (tarea 4.6), sin consultar: la opción A.
+- **Qué pasa:** el registro escribe solo tipos de evento, motivos de una lista cerrada y números, como fija
+  el diseño (D13). De una descarga que falla anota el motivo (`unreachable`, `server`, `interrupted` o
+  `storage`), pero no el detalle que la descarga ya prepara (qué fichero, qué respondió el servidor, el
+  mensaje de Chrome). Del modelo que no arranca tampoco anota el mensaje del error.
+- **Por qué:** una regla sin excepciones se puede comprobar con una prueba: ninguna línea lleva texto libre.
+  En cuanto se deja pasar un mensaje, la garantía de que no sale texto transcrito depende de quién lo llame.
+- **Opciones:**
+  - **A. Dejarlo.** La garantía es mecánica. Para una descarga, el detalle se ve en la pestaña de red de las
+    herramientas de Chrome. Para un modelo que no arranca, no se ve en ningún sitio.
+  - **B. Dejar pasar el detalle** de las descargas y de la carga del modelo, que ocurren antes de que haya
+    texto. Más útil para diagnosticar; la garantía pasa a depender de que nadie llame con otra cosa.
+  - **C. Detalle con forma fija:** nombre del fichero (de la tabla de modelos), código de respuesta (un
+    número) y clase del error (de una lista). Mantiene la garantía; hay que cambiar lo que devuelve la
+    descarga, que tiene muchas pruebas.
+- **Cuándo retomarla:** la primera vez que haga falta diagnosticar un fallo y el motivo no baste.
+
+### BL-72 — Moonshine pasa a la consola lo que su módulo nativo escriba como error
+
+- **Estado:** Pendiente. Sin efecto visto.
+- **Qué pasa:** el paquete de Moonshine (`module.js`) envía a la consola del worker la salida de errores de
+  su módulo nativo, salvo un aviso conocido que filtra. Es código de terceros: el registro de diagnóstico
+  de la extensión no lo controla, y la prueba de que solo él escribe en la consola no lo cubre.
+- **Qué se ha visto** (2026-11-28, tarea 4.6): escuchando la consola del worker y de sus ocho hilos desde
+  el arranque, durante capturas con Small y con Tiny, no ha salido ninguna línea.
+- **Opciones:**
+  - **A. Dejarlo.** No escribe nada en lo recorrido. Una versión nueva del paquete podría cambiarlo: la
+    versión está fijada y se revisa al subirla.
+  - **B. Silenciarlo en el parche** que ya se aplica al paquete al compilar. Garantía completa; se pierde
+    lo que el módulo nativo diga cuando falla, que es justo cuando interesa.
+  - **C. Repetir la escucha** de la consola como parte de la comprobación de integración (tarea 5.3, que ya
+    inspecciona el tráfico de red).
+- **Cuándo retomarla:** en la tarea 5.3, y al cambiar la versión de Moonshine.

@@ -5,15 +5,16 @@ los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y 
 de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y
 sobre el aviso de captura (tarea 4.3), y los de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1),
 el aviso de solo inglés y la vista que sigue al texto (tarea 4.3), el retardo a la vista y el aviso de
-que el ordenador no da abasto (tarea 4.4), y el fallo del motor (tarea 4.5). Los demás se añaden en la
-tarea 4.7. Lo que no se ha podido recorrer está dicho.
+que el ordenador no da abasto (tarea 4.4), y el fallo del motor (tarea 4.5). También está lo que la
+extensión guarda y lo que escribe en la consola (tarea 4.6). Los demás se añaden en la tarea 4.7. Lo que no
+se ha podido recorrer está dicho.
 
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
   tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
-  mismo Chrome, y los de la 4.3, la 4.4 y la 4.5, el 2026-11-28.
+  mismo Chrome, y los de la 4.3, la 4.4, la 4.5 y la 4.6, el 2026-11-28.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -50,6 +51,10 @@ tarea 4.7. Lo que no se ha podido recorrer está dicho.
   depuración y ejecuta `self.close()`. Es lo que haría una persona en las herramientas de Chrome abiertas
   sobre el panel: en la consola, elegir el contexto de `stt-worker.js` y escribir `close()`. Chrome cierra
   el worker; la página del panel no recibe ningún error, solo deja de tener respuesta.
+- **Consola y disco** (tarea 4.6). El script escucha desde su arranque la consola del panel, la del worker
+  del motor, la de sus ocho hilos y la del service worker. Con Chrome ya cerrado busca las frases
+  transcritas, en UTF-8 y en UTF-16, en todos los ficheros del perfil. Como control busca también el título
+  de la pestaña de prueba, que sí está: Chrome lo guarda en su historial.
 - **Descarga frenada.** Para que dé tiempo a verla, la velocidad se limita con las herramientas de Chrome
   (entre 0,5 y 6 MB/s, según el caso).
 - **Parada a mitad de un fichero.** Ni el modo sin conexión ni el límite de velocidad de Chrome dejan una
@@ -288,6 +293,23 @@ medidas están en `docs/medicion.md` (4.5).
 Sin recorrer en Chrome: las otras dos formas en que el motor se da por caído (Moonshine avisa de un error,
 o una llamada al worker devuelve un error). No se conoce forma de provocarlas a mano; tienen pruebas
 automáticas desde la tarea 3.1.
+
+## El texto no sale del panel
+
+Recorrido el 2026-11-28 con Chrome 158.0.8127.37, sin descargar nada. Es la comprobación de la tarea 4.6
+sobre el requisito «La transcripción no se conserva fuera del panel», que prohíbe guardar el texto en disco
+y escribirlo en registros. Una captura de 17 s con voz en inglés deja siete párrafos en el panel; después
+se mira qué hay guardado, qué ha salido por la consola y qué hay en el disco. Dos pasadas con Small y una
+con Tiny, con los mismos resultados. Las medidas están en `docs/medicion.md` (4.6).
+
+| Qué se mira | Resultado | Detalle |
+|---|---|---|
+| El almacenamiento de la extensión tras una captura | Cumple | `storage.local` solo tiene el tamaño elegido (`modelSize`: `small`; con Tiny sin elegir nunca, nada). `storage.session` solo tiene la pestaña objetivo: su número y su título. `storage.sync`, `localStorage`, `sessionStorage` y las cookies, vacíos. Ninguna base de datos IndexedDB. En la caché, solo los 7 ficheros del modelo. Nada de eso cambia durante la captura ni después. |
+| La consola | Cumple | El panel escribe solo las líneas del registro: `start`, `capture-started seconds=0.7`, `stop` y `ended reason=stopped seconds=17.9 captureSeconds=17.1 textUpdates=21 fragments=7`. El worker del motor, sus ocho hilos y el service worker no escriben nada. Ninguna frase ni palabra del texto aparece. |
+| El disco | Cumple | Con Chrome cerrado, las tres frases enteras del texto no están en ninguno de los 859 ficheros del perfil (637 MB). El control sí encuentra el título de la pestaña, en el historial y en la caché de Chrome. |
+
+Matiz: el título de la pestaña de la llamada sí queda guardado, en `storage.session` (hasta cerrar Chrome)
+y en el historial de Chrome, que no es de la extensión.
 
 ## Pendiente
 

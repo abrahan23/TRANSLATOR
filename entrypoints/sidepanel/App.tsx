@@ -9,6 +9,7 @@ import { loadWarmUp } from '@/src/engine/warm-up';
 import { createSharedModelStore } from '@/src/model/shared';
 import { whyCaptureEnded } from '@/src/panel/capture-text';
 import { createDelayMonitor, delayText, noDelay, overloadText } from '@/src/panel/delay';
+import { createDiagnosticLog } from '@/src/panel/diagnostic-log';
 import {
   canClear,
   initialPanel,
@@ -46,6 +47,10 @@ const FOLLOW_MARGIN_PX = 40;
 function atEnd(box: HTMLElement): boolean {
   return box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_MARGIN_PX;
 }
+
+// Registro de diagnóstico (design.md, D13): lo único que escribe en la consola. Anota qué pasa entre
+// «Iniciar» y el fin con tipos de evento, recuentos y duraciones; del texto solo cuenta cuánto llega.
+const diagnostics = createDiagnosticLog();
 
 // Medición de comprobación (design.md, D11): solo existe en la versión de desarrollo. Una medición
 // automática la lee de `translatorWordLog`; a mano se copia con el botón «Copiar medición».
@@ -90,6 +95,7 @@ export default function App() {
         if (event.type === 'capture-started') goToLatest();
         if (event.type === 'text') delayMonitor.text([...event.final, ...event.provisional]);
         if (event.type === 'stop' || event.type === 'ended') delayMonitor.end();
+        diagnostics.observe(event);
         dispatch(event);
       },
       chosenSize: async () => (captureSize.current = await readModelSize()),
