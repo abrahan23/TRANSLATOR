@@ -154,7 +154,9 @@ vez, o si queda alguna función creada a partir de texto. Por eso la versión de
 
 El objetivo es que el texto aparezca como mucho 1,5 segundos después de que se diga cada palabra. Se
 comprueba con un audio del que se conoce el instante de cada palabra: unos 5 minutos de una reunión
-grabada en inglés (ver [Créditos](#créditos)). Resultados: [docs/medicion.md](docs/medicion.md).
+grabada en inglés (ver [Créditos](#créditos)). Resultados: [docs/medicion.md](docs/medicion.md). En la
+última medición (2026-11-30, MacBook Air M1), con Tiny aparece dentro de ese plazo el 95 % de las
+palabras; con Small, el 96 %; con Medium, el 77 %.
 
 1. `npm run prepare:reference` baja la reunión y sus anotaciones (unos 64 MB, una sola vez) y genera
    el tramo de audio y la lista de palabras en `tools/reference-audio/`, que no está en git.

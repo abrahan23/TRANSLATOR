@@ -894,7 +894,11 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     la real en este ordenador y sería inventada en otro.
   - **D. Pedir a Moonshine el instante de cada palabra:** daría el retardo real en cualquier llamada. Exige
     un fichero más por modelo (32,5 MB con Tiny) y no está comprobado que la versión 0.1.6 lo dé así.
-- **Cuándo retomarla:** en la tarea 5.2, que mide la diferencia con los tres tamaños.
+- **Medido en la tarea 5.2** (2026-11-30, `docs/medicion.md`): la estimación se queda corta en 0,5 s con
+  Tiny (0,1 s en vivo frente a una mediana de 0,59 a 0,62 s), en 0,6 s con Small (0,2 frente a 0,77) y en
+  0,7 s con Medium (0,4 frente a 1,06). La diferencia se parece en los tres tamaños, que es lo que hace
+  falta saber para la opción C. Sigue pendiente de decisión.
+- **Cuándo retomarla:** cuando se diga. No bloquea nada.
 
 ### BL-68 — Con el motor parado del todo, la captura termina aunque solo sea que el ordenador no da abasto
 
@@ -990,4 +994,59 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     lo que el módulo nativo diga cuando falla, que es justo cuando interesa.
   - **C. Repetir la escucha** de la consola como parte de la comprobación de integración (tarea 5.3, que ya
     inspecciona el tráfico de red).
-- **Cuándo retomarla:** en la tarea 5.3, y al cambiar la versión de Moonshine.
+- **Repetido en las tareas 5.1 y 5.3** (2026-11-30), con la extensión terminada: ninguna línea.
+- **Cuándo retomarla:** al cambiar la versión de Moonshine.
+
+### BL-73 — Al detener, el audio de la pestaña da un salto de unos 30 milisegundos
+
+- **Estado:** Pendiente. Medido, sin oír.
+- **Qué se ha visto** (2026-11-30, tarea 5.1, `docs/medicion.md`): con un tono sonando en la pestaña, el
+  reloj de audio de la página va a la par del reloj real antes de detener (menos de 5 ms de diferencia en
+  3 s) y después (menos de 5 ms en 5 s). Justo al pulsar «Detener» se separan de golpe entre 24 y 51 ms, en
+  siete pasadas de siete. Al empezar la captura no pasa (de 0 a 4 ms). En la tarea 3.3 el mismo paso dio 3 ms
+  como mucho, medido de otra forma.
+- **Por qué importa:** la spec pide que, al terminar la captura, la llamada siga oyéndose sin interrupción.
+  Un salto así puede oírse como un chasquido o un corte muy breve, o no oírse.
+- **Sin comprobar:** si se oye, y si el salto es del sonido o solo del reloj con que se mide.
+- **Opciones:**
+  - **A. Escucharlo** en la llamada real de la tarea 5.4, pulsando «Detener» mientras alguien habla, y
+    decidir con eso.
+  - **B. Investigar el cierre de la captura:** en qué orden se cierran la pista y los dos contextos de
+    audio, y si otro orden evita el salto.
+  - **C. Dejarlo:** solo ocurre una vez, al detener.
+- **Cuándo retomarla:** en la tarea 5.4.
+
+### BL-74 — Un clic en el icono mientras el panel se está cerrando lo deja abierto, con su texto
+
+- **Estado:** Pendiente. Visto solo cerrando el panel por el protocolo de depuración.
+- **Qué se ha visto** (2026-11-30, tarea 5.1): el panel tarda 0,4 s en desaparecer desde que se pide su
+  cierre. Con un clic en el icono 0,3 s después de pedirlo, la página del panel no llega a cerrarse: sigue
+  abierta, con la captura terminada y el texto de antes a la vista. Esperando a que desaparezca, el panel
+  que se abre después sale vacío, que es lo que pide la spec.
+- **Sin comprobar:** si puede pasar cerrando el panel con su X, que es como lo cierra una persona.
+- **Opciones:**
+  - **A. Dejarlo.** Hace falta un clic en el icono en menos de medio segundo, y lo que se ve es el texto de
+    la propia sesión del usuario.
+  - **B. Comprobarlo en un Chrome con ventana** antes de decidir.
+  - **C. Vaciar el texto en cuanto el panel recibe el aviso de que se cierra.** Cumple la spec también en
+    ese caso; hay que distinguir ese aviso de otros que no son un cierre.
+- **Cuándo retomarla:** con las comprobaciones pendientes en un Chrome con ventana.
+
+### BL-75 — Las pruebas de Chrome viven en una carpeta temporal y se han perdido dos veces
+
+- **Estado:** Pendiente de decisión.
+- **Qué ha pasado:** los scripts que recorren los escenarios en un Chrome sin ventana no están en el
+  repositorio (`docs/qa-manual.md` lo dice). El sistema borra de la carpeta temporal lo que lleva más de
+  tres días sin tocarse: así se perdieron los de las tareas 2.4, 2.5, 3.2 y 3.3 y, el 2026-11-30, los de
+  las tareas 3.4 y 4.1 y la librería común. Para la tarea 5.1 hubo que volver a escribir la parte perdida.
+- **Qué hay ahora:** diez scripts y una librería común (unas 5 200 líneas) que entre todos recorren los 60
+  escenarios, miden el retardo y la memoria y siguen el README desde una copia limpia. Siguen en la carpeta
+  temporal.
+- **Opciones:**
+  - **A. Guardarlos en el repositorio** (por ejemplo en `tools/chrome/`), con un comando para lanzarlos.
+    Cualquiera puede repetir el recorrido y dejan de perderse. Hay que repasarlos, quitarles las rutas de
+    este ordenador y mantenerlos; descargan los modelos de verdad.
+  - **B. Guardarlos fuera del repositorio**, en una carpeta que no se borre. No se pierden; siguen sin
+    poder repetirse desde una copia del repositorio.
+  - **C. Dejarlos como están.** Sin trabajo ahora; la próxima vez habrá que reescribirlos.
+- **Cuándo retomarla:** antes de cerrar el change (tarea 5.5).

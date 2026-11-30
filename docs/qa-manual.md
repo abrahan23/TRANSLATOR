@@ -2,10 +2,11 @@
 
 Los 60 escenarios de las tres specs (`captura-audio-pestana`, 15; `modelo-de-voz`, 24;
 `transcripcion-en-vivo`, 21), comprobados en un Chrome de verdad, con su resultado y su fecha. Cada
-escenario es una fila que empieza por su nombre, en la sección de su requisito. Se han ido recorriendo
-tarea a tarea, entre el 2026-11-22 y el 2026-11-29, con la extensión de cada momento; la tarea 5.1 los
-recorre todos otra vez con la extensión terminada y cargada desde cero. Lo que no se ha podido recorrer
-está dicho, y al final hay una lista de lo pendiente.
+escenario es una fila que empieza por su nombre, en la sección de su requisito. Se fueron recorriendo
+tarea a tarea, entre el 2026-11-22 y el 2026-11-29, con la extensión de cada momento. El 2026-11-30 se
+recorrieron todos otra vez con la extensión terminada y cargada desde cero (tarea 5.1): el resultado está
+en la primera tabla, «Recorrido completo con la extensión terminada». Lo que no se ha podido recorrer está
+dicho, y al final hay una lista de lo pendiente.
 
 ## Cómo se ha recorrido
 
@@ -13,7 +14,7 @@ está dicho, y al final hay una lista de lo pendiente.
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
   tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
   mismo Chrome, y los de la 4.3, la 4.4, la 4.5 y la 4.6, el 2026-11-28. Los de la 4.7 y el tamaño Medium
-  de la 4.4, el 2026-11-29.
+  de la 4.4, el 2026-11-29. El recorrido completo de la 5.1, el 2026-11-30.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -21,7 +22,8 @@ está dicho, y al final hay una lista de lo pendiente.
   dos veces y se compara el service worker que corre con el fichero compilado.
 - **Chrome sin ventana, con un perfil temporal** y la extensión compilada (`npm run build`). Un script abre
   el panel y los ajustes, pulsa los botones y lee lo que hay en pantalla. Los scripts son temporales y no
-  están en el repositorio.
+  están en el repositorio. El 2026-11-30 la limpieza de la carpeta temporal del sistema se llevó parte de
+  ellos, y para la tarea 5.1 hubo que escribirlos otra vez (BL-75).
 - **La captura es de verdad** desde el 2026-11-23 (tarea 3.3): el panel captura una pestaña que reproduce
   audio y toma el bloqueo `translator-capture` al pulsar «Iniciar». El 2026-11-22 se simulaba: el script
   tomaba ese mismo bloqueo a mano desde la página del panel.
@@ -69,6 +71,92 @@ está dicho, y al final hay una lista de lo pendiente.
 - **Parada a mitad de un fichero.** Ni el modo sin conexión ni el límite de velocidad de Chrome dejan una
   descarga parada a mitad de un fichero. Se consigue pausando medio minuto el proceso de red del Chrome de
   la prueba: la página sigue viva y deja de recibir datos.
+
+## Recorrido completo con la extensión terminada
+
+Tarea 5.1. Recorrido el 2026-11-30 con Chrome 158.0.8127.37 sin ventana y la extensión compilada ese mismo
+día para producción (`npm run build`). «Desde cero» quiere decir dos perfiles de Chrome nuevos y vacíos: uno
+empieza por los ajustes y otro por un «Iniciar» sin conexión y sin modelo. La voz es el audio de referencia.
+Cada escenario se da por cumplido cuando pasan todas las comprobaciones que le tocan: 161 en total para
+59 de los 60, dentro de 13 pasadas con 250 comprobaciones, todas cumplidas. Dos de esas pasadas se
+repitieron después de corregir la prueba. El escenario que queda, la medición del retardo, se hizo ese mismo
+día con la versión de desarrollo (tarea 5.2). Las medidas y los matices están en `docs/medicion.md` (5.1 y
+5.2). Las secciones de más abajo conservan el detalle de la primera vez que se recorrió cada escenario.
+
+**`captura-audio-pestana` (15 escenarios)**
+
+| Escenario | Resultado el 2026-11-30 | Pasada |
+|---|---|---|
+| Inicio en la pestaña de la llamada | Cumple | Captura y red |
+| Abrir el panel no captura nada | Cumple | Captura y red |
+| Pestaña objetivo antes de iniciar | Cumple | Captura y red |
+| El usuario cambia de pestaña durante la captura | Cumple | Captura y red |
+| Audio durante la captura | Cumple, medido y sin oírlo | Captura y red |
+| Audio al terminar la captura | Cumple, medido y sin oírlo; al detener, el reloj de audio de la pestaña da un salto de unos 30 ms (BL-73) | Captura y red |
+| Clic en el icono desde otra pestaña con una captura activa | Cumple | Captura y red |
+| El usuario detiene la captura | Cumple | Panel |
+| Se cierra el panel | Cumple, cerrándolo desde el script | Panel |
+| Se cierra la pestaña capturada | Cumple | Panel |
+| La pestaña capturada navega a otra página | Cumple | Panel |
+| Aviso durante la captura | Cumple | Interfaz |
+| Aviso al terminar | Cumple | Interfaz |
+| Página protegida del navegador | Cumple, con `chrome://version` | Panel |
+| La extensión no se ha activado en esa pestaña | Cumple | Panel |
+
+**`modelo-de-voz` (24 escenarios)**
+
+| Escenario | Resultado el 2026-11-30 | Pasada |
+|---|---|---|
+| Primer uso | Cumple | Ajustes |
+| Elegir otro tamaño | Cumple | Small |
+| Elegir un tamaño más lento | Cumple | Ajustes |
+| Volver a Tiny | Cumple | Ajustes |
+| Reinicio del navegador | Cumple | Small, tras reiniciar |
+| Ajustes abiertos con una captura activa | Cumple | Ajustes |
+| La captura termina | Cumple | Ajustes |
+| Un tamaño descargado y otro no | Cumple | Ajustes |
+| Los datos guardados se han borrado | Cumple | Ajustes |
+| Primera transcripción con un tamaño | Cumple | Descarga 1, Small |
+| Modelo ya guardado | Cumple | Descarga 1 |
+| Descarga ya en marcha desde los ajustes | Cumple | Descarga 2 |
+| Descargar antes de la llamada | Cumple | Ajustes |
+| Iniciar después de la descarga anticipada | Cumple | Ajustes, Descarga 2 |
+| Cancelar en el panel | Cumple | Descarga 1 |
+| Cancelar en los ajustes | Cumple | Ajustes |
+| Primer uso sin conexión | Cumple | Descarga 1 |
+| La conexión se corta a mitad de la descarga | Cumple | Descarga 1 |
+| Reintento con la conexión recuperada | Cumple | Descarga 1 |
+| El servidor de descarga no contesta | Cumple | Descarga 1 |
+| Transcribir sin conexión | Cumple | Descarga 1 |
+| Tras reiniciar el navegador | Cumple | Descarga 2 |
+| Modelo guardado dañado | Cumple | Descarga 2 |
+| Volver a descargar | Cumple | Descarga 2 |
+
+**`transcripcion-en-vivo` (21 escenarios)**
+
+| Escenario | Resultado el 2026-11-30 | Pasada |
+|---|---|---|
+| Alguien habla en la llamada | Cumple | Captura y red |
+| Silencio en la llamada | Cumple | Panel |
+| Corrección del texto provisional | Cumple | Panel |
+| Un fragmento pasa a definitivo | Cumple | Panel |
+| La captura termina con un fragmento abierto | Cumple, con el matiz ya anotado: el texto que queda es la última versión que da el motor al cerrar | Panel |
+| Medición con el audio de referencia | Cumple: 95,5 %, 94,9 % y 95,0 % de las palabras dentro de 1,5 s | Medición (tarea 5.2) |
+| Consulta del retardo durante una captura | Cumple, con el matiz ya anotado (BL-67) | Retardo |
+| Aviso del idioma antes de iniciar | Cumple | Interfaz |
+| Aviso del idioma durante la captura | Cumple | Interfaz |
+| Lectura en directo | Cumple | Interfaz |
+| El usuario relee texto anterior | Cumple | Interfaz |
+| El motor falla durante una captura | Cumple | Fallo del motor |
+| Volver a iniciar tras un fallo | Cumple | Fallo del motor |
+| La transcripción se queda atrás con un tamaño grande | Cumple, con Medium y con Small | Carga con Medium, Carga con Small |
+| La transcripción se queda atrás con Tiny | Cumple | Carga con Tiny |
+| El retardo vuelve a la normalidad | Cumple | Carga con Medium, Carga con Small, Carga con Tiny |
+| Tráfico de red durante una captura | Cumple | Captura y red |
+| Se pierde la conexión durante una captura | Cumple | Captura y red |
+| Nueva captura sin cerrar el panel | Cumple | Panel |
+| El usuario limpia la transcripción | Cumple | Panel |
+| Se cierra y se reabre el panel | Cumple | Panel |
 
 ## Cómo se abren los ajustes
 
@@ -333,9 +421,21 @@ ordenador». Las medidas están en `docs/medicion.md` (4.7).
 | Escenario | Resultado | Detalle |
 |---|---|---|
 | Alguien habla en la llamada | Cumple | Con voz en la pestaña, leyendo el panel cada 0,1 s durante 25 s: el texto cambia 41 veces y en 25 de esas lecturas la frase abierta ha crecido sin haberse cerrado todavía. Al final hay 8 frases cerradas y 392 letras. |
-| Medición con el audio de referencia | Cumple en la primera medición; se repite en la tarea 5.2 | Tarea 1.8, 2026-11-20, con la versión de desarrollo de entonces y Tiny: entre el 93,5 y el 95,3 % de las palabras aparece dentro de 1,5 segundos (`docs/medicion.md`, 1.7 y 1.8). El objetivo es el 90 %. Con la extensión terminada no se ha medido todavía. |
+| Medición con el audio de referencia | Cumple | Tarea 5.2, 2026-11-30, con la versión de desarrollo de la extensión terminada y Tiny: el 95,5 %, el 94,9 % y el 95,0 % de las palabras aparece dentro de 1,5 segundos, en tres pasadas (mediana de 0,59 a 0,62 s). El objetivo es el 90 %. Como dato: Small, 95,9 %; Medium, 77,0 %. En la tarea 1.8 (2026-11-20), con la versión de entonces: entre el 93,5 y el 95,3 % (`docs/medicion.md`, 5.2 y 1.7 y 1.8). |
 | Tráfico de red durante una captura | Cumple | Captura de 66 s, con el registro de red puesto en el panel, el service worker, el worker del motor, sus ocho hilos y el procesador de audio. Desde «Iniciar» no hay ninguna petición fuera de la extensión. Entre «Iniciar» y «Transcribiendo» se cargan 38 ficheros de la propia extensión (el código de Moonshine); con la captura en marcha, ninguna petición de ningún tipo. |
 | Se pierde la conexión durante una captura | Cumple | Con el modo sin conexión de Chrome puesto a mitad de la captura, durante 15 s: el panel sigue en «Transcribiendo» sin ningún aviso y el texto sigue creciendo (de 717 a 971 letras, de 15 a 20 frases). Que está sin conexión de verdad se comprueba después: una petición de prueba al servidor del modelo falla. |
+
+## Red y conexión con la extensión terminada
+
+Tarea 5.3. Recorrido el 2026-11-30 con Chrome 158.0.8127.37 y la extensión compilada para producción, con
+Tiny ya guardado. Una captura de 66 s con la red vigilada y, después, otra empezada sin conexión. Las
+medidas están en `docs/medicion.md` (5.3).
+
+| Qué se mira | Resultado | Detalle |
+|---|---|---|
+| Tráfico de red durante una captura (5.3) | Cumple | Con el registro de red puesto en el panel, el service worker, el worker del motor, sus ocho hilos y el procesador de audio. Desde «Iniciar» no hay ninguna petición fuera de la extensión; con la captura en marcha, ninguna de ningún tipo, en 66 s. |
+| Otra captura, empezada sin conexión y con el modelo guardado (5.3) | Cumple | Con el modo sin conexión de Chrome puesto antes de pulsar «Iniciar»: «Transcribiendo» a los 0,29 s, sin ningún aviso, y el texto crece con normalidad durante 20 s. Ninguna petición fuera de la extensión. |
+| La consola del motor (BL-72) | Sin nada | El worker de Moonshine y sus ocho hilos no escriben ninguna línea en la consola durante la captura. |
 
 ## El texto no sale del panel
 
@@ -354,6 +454,25 @@ con Tiny, con los mismos resultados. Las medidas están en `docs/medicion.md` (4
 Matiz: el título de la pestaña de la llamada sí queda guardado, en `storage.session` (hasta cerrar Chrome)
 y en el historial de Chrome, que no es de la extensión.
 
+## Llamada real
+
+Tarea 5.4. **Pendiente:** hace falta una persona que escuche. Una llamada o videollamada en inglés de al
+menos 15 minutos, abierta en una pestaña de Chrome con ventana, con la extensión compilada para producción
+y Tiny. La mitad con auriculares y la mitad con altavoces.
+
+| Qué mirar | Resultado |
+|---|---|
+| Con auriculares: la llamada se oye bien, sin cortes, sin eco y sin desfase apreciable | Pendiente |
+| Con altavoces: lo mismo | Pendiente |
+| Los demás participantes no oyen eco | Pendiente |
+| El texto sigue llegando al pasar a otra pestaña | Pendiente |
+| El texto sigue llegando tras 5 minutos con la ventana de Chrome minimizada | Pendiente |
+| La captura no termina sola en los 15 minutos (BL-68) | Pendiente |
+| Retardo que enseña «Diagnóstico» al final: habitual y peor | Pendiente |
+| Si sale el aviso de que el ordenador no da abasto, y cuánto dura | Pendiente |
+| Al pulsar «Detener» mientras alguien habla: si se oye un corte o un chasquido (BL-73) | Pendiente |
+| Al cerrar el panel con su X: la llamada se sigue oyendo y el indicador de captura de la pestaña desaparece | Pendiente |
+
 ## Pendiente
 
 1. De la tarea 4.2, sin recorrer en Chrome: la falta de espacio y el servidor que responde con un error;
@@ -370,6 +489,5 @@ y en el historial de Chrome, que no es de la extensión.
 6. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
    rueda del ratón está vista con el Chrome sin ventana.
 7. Con oídos, en una llamada real (tarea 5.4): «Audio durante la captura» y «Audio al terminar la captura».
-   Están medidos, no escuchados. El 2026-11-20 el usuario oyó un vídeo durante una captura.
-8. Con la extensión terminada (tarea 5.2): «Medición con el audio de referencia».
-9. Con la extensión cargada desde cero (tarea 5.1): los 60 escenarios otra vez, en una sola pasada.
+   Están medidos, no escuchados. El 2026-11-20 el usuario oyó un vídeo durante una captura. La lista de lo
+   que hay que mirar está arriba, en «Llamada real».

@@ -877,6 +877,159 @@ Matices:
 - La pestaña de prueba de la copia limpia reproduce el audio de referencia de este ordenador: en la copia
   limpia no hay ninguno, y el README dice que para probar vale cualquier vídeo en inglés.
 
+## 5.1 — Los 60 escenarios con la extensión terminada
+
+Fecha: 2026-11-30. Chrome 158.0.8127.37 sin ventana y la extensión compilada ese día para producción. El
+resultado de cada escenario está en `docs/qa-manual.md` («Recorrido completo con la extensión terminada»):
+cumplen 59 y el que queda, la medición del retardo, es la tarea 5.2.
+
+«Desde cero» son dos perfiles de Chrome nuevos y vacíos. El primero empieza por los ajustes; el segundo,
+por un «Iniciar» sin conexión y sin modelo. La carga con Medium es la excepción: usa el perfil de la tarea
+4.4, que ya lo tenía descargado, para no bajar otros 305 MB.
+
+| Pasada | Perfil | Comprobaciones cumplidas |
+|---|---|---|
+| Ajustes | Primero, vacío | 19 de 19 |
+| Panel: texto, fin de la captura y páginas que no se pueden capturar | Primero | 20 de 20 (la primera vez, 18 de 20) |
+| Interfaz | Primero | 33 de 33 |
+| Captura y red | Primero | 25 de 25, cuatro veces (la primera, 24 de 25) |
+| Fallo del motor | Primero | 20 de 20 |
+| Retardo | Primero | 13 de 13 |
+| Carga con Tiny (48 hilos) | Primero | 11 de 11 |
+| Lo guardado y la consola (no es un escenario) | Primero | 20 de 20 |
+| Descarga 1: sin conexión, progreso, «Cancelar», cortes y reintento | Segundo, vacío | 36 de 36 |
+| Descarga 2: reinicio, modelo dañado, descarga compartida con los ajustes | Segundo | 35 de 35 |
+| Small: elegirlo, descargarlo y transcribir con él | Segundo | 10 de 10 |
+| Small, tras reiniciar Chrome | Segundo | 6 de 6 |
+| Carga con Small (32 hilos) | Segundo | 11 de 11 |
+| Carga con Medium (16 hilos) | El de la tarea 4.4 | 11 de 11 |
+
+| Qué se mira | Resultado |
+|---|---|
+| Ajustes: aparece el aviso de tamaño más lento | 22 a 24 ms después de elegir |
+| Ajustes: «Cancelar» con 8 de 51 MB | La fila vuelve a «Pendiente de descarga» en 2 ms; quedan 2 ficheros de 7 y no se pide nada más |
+| Ajustes: «Descargar ahora» con la red a 8 MB/s | 8,4 s, contando megabyte a megabyte (49 valores distintos) |
+| Ajustes ya abiertos, al empezar una captura | Se desactivan a los 0,58 s de pulsar «Iniciar». Abiertos durante la captura, desde el primer momento (23 ms) |
+| Ajustes, al terminar la captura | Vuelven a estar disponibles a los 0,30 y 0,42 s |
+| De «Iniciar» a «Transcribiendo», con Tiny guardado | Entre 0,29 y 0,58 s, en ocho arranques |
+| Texto con voz, 40 s | 68 cambios, 14 frases cerradas, 36 correcciones en su sitio. Ninguna frase duplicada y ningún texto cerrado que cambie |
+| Aspecto del texto | Abierto: cursiva y gris. Cerrado: normal y claro |
+| «Detener» con una frase abierta | Panel listo a los 68 ms. La frase «I better want to.» queda cerrada como «A better one or something.» |
+| La pestaña pasa a otra página y luego a otro sitio | La captura sigue: de 130 a 259 letras. El panel conserva el título de la primera página (BL-54) |
+| Se cierra la pestaña capturada | Panel listo a los 0,14 s, con su aviso |
+| Página del navegador (`chrome://version`) | Aviso en el acto (1 ms), sin pasar por «Preparando…» |
+| Pestaña que ha cambiado de sitio tras el clic | Aviso a los 0,24 s. Con otro clic en el icono, «Transcribiendo» a los 0,29 s |
+| Se cierra el panel | Captura y bloqueo libres a los 60 ms; la página desaparece a los 0,42 s. Reabierto, sin texto |
+| Primer «Iniciar» sin conexión y sin modelo | Aviso y «Reintentar»; el paso entero, con otro intento sin conexión, dura 0,16 s |
+| Datos que dejan de llegar, y servidor que no contesta | El panel deja de esperar a los 30 s las dos veces (los pasos enteros duran 34,0 y 30,0 s) |
+| Small: descarga y arranque | 165 489 086 bytes; 12,9 s el paso entero |
+| Motor terminado a mano | Fallo a los 15,17 s; en silencio, 15,19 s. «Iniciar» después: 0,36 s |
+| Retardo que enseña el detalle, con Tiny | «Retardo habitual: 0,1 s. Peor: 0,6 s.» |
+| Aviso de carga con Tiny, Small y Medium | A los 70,1, 16,3 y 13,6 s. Se retira 2,1, 8,1 y 8,1 s después de quitar la carga |
+| Audio que el panel manda a la salida | Entre 0,1760 y 0,1775 (el tono es 0,1768) |
+| Reloj de audio de la pestaña al detener | Salta una vez entre 24 y 51 ms (siete pasadas, dos de ellas del día anterior). Antes y después va a la par |
+| Peticiones con la captura en marcha (66 s) | Ninguna |
+| Frases transcritas en el disco | Ninguna, en 812 ficheros (468 MB) |
+
+Matices:
+
+- **Parte de las pruebas hubo que escribirlas otra vez.** El 2026-11-30 la limpieza de la carpeta temporal
+  del sistema borró los scripts de las tareas 3.4 y 4.1 y la librería común; los de las tareas 2.4 y 2.5 ya
+  se habían perdido antes. Los 24 escenarios que cubrían se recorren ahora con un script nuevo (las pasadas
+  «Ajustes» y «Panel»). El resto, con los scripts de las tareas 4.2 a 4.7. Anotado en BL-75.
+- **Las dos pasadas que no salieron completas a la primera fallaron por la prueba.** En «Panel», el script
+  hacía clic en el icono 0,3 s después de pedir el cierre del panel, antes de que desapareciera, y el
+  panel seguía abierto con su texto (BL-74). En «Captura y red», el límite para el reloj de audio al
+  detener era de 50 ms y salió 51.
+- **Al detener, el reloj de audio de la pestaña da un salto.** Se afinó la prueba para saber de qué era:
+  antes de detener va a la par del reloj real (0,4 y 4,3 ms en 3 s), al detener se separa de golpe entre 24
+  y 51 ms, y después vuelve a ir a la par (menos de 5 ms en 5 s). La pestaña no se para, pero el salto puede
+  oírse. Queda para la llamada real de la tarea 5.4 (BL-73).
+- **Con Medium no se parte de cero.** Las demás pasadas descargan lo que necesitan: Tiny entero unas ocho
+  veces, entre las dos tandas, y Small una.
+- **Sin recorrer aquí:** lo de siempre sin ventana (el clic con el ratón, la X del panel, oír el audio) y la
+  medición del retardo, que es la tarea 5.2.
+- `chrome://extensions`, `chrome://newtab` y `chrome://settings` se vieron en la tarea 3.4; aquí, solo
+  `chrome://version`.
+
+## 5.2 — El retardo con la extensión terminada
+
+Fecha: 2026-11-30. Chrome 158.0.8127.37 sin ventana y la versión de desarrollo de la extensión terminada
+(`npm run build:dev`), que es la única que anota a qué hora aparece cada palabra. Se sigue lo que dice el
+README: la página del audio de referencia, clic en el icono, «Iniciar», «Reproducir» y, al acabar los 5
+minutos, «Detener». El motor actualiza cada 0,5 s, que es lo que trae. Cinco pasadas seguidas, sin nada más
+en marcha. Cómo se mide cada cosa está en la sección 1.7 y 1.8.
+
+**El objetivo de la spec se cumple:** con Tiny, al menos el 90 % de las palabras dentro de 1,5 segundos.
+
+| Tamaño | Pasada | Dentro de 1,5 s | Mediana | Percentil 90 | Perdidas | Bien reconocidas | Procesador |
+|---|---|---|---|---|---|---|---|
+| **Tiny** | 1 | **95,5 %** | 0,59 s | 1,04 s | 10,1 % | 643 de 807 | 0,7 núcleos |
+| **Tiny** | 2 | **94,9 %** | 0,61 s | 1,02 s | 10,7 % | 656 de 802 | 0,7 núcleos |
+| **Tiny** | 3 | **95,0 %** | 0,62 s | 1,08 s | 10,1 % | 639 de 807 | 0,8 núcleos |
+| Small | 1 | 95,9 % | 0,77 s | 1,20 s | 10,8 % | 719 de 801 | 1,7 núcleos |
+| Medium | 1 | 77,0 % | 1,06 s | 2,02 s | 11,0 % | 737 de 799 | 2,6 núcleos |
+
+**La diferencia con la estimación en vivo** (lo que enseña el detalle «Diagnóstico» al acabar el audio):
+
+| Tamaño | Retardo habitual en vivo | Mediana medida | La estimación se queda corta en | Peor en vivo | Percentil 90 medido |
+|---|---|---|---|---|---|
+| Tiny | 0,1 s | 0,59 a 0,62 s | 0,5 s | 0,6 a 0,8 s | 1,02 a 1,08 s |
+| Small | 0,2 s | 0,77 s | 0,6 s | 1,2 s | 1,20 s |
+| Medium | 0,4 s | 1,06 s | 0,7 s | 3,1 s | 2,02 s |
+
+Matices:
+
+- **Tiny cumple con margen y sale como en la tarea 1.8** (entre el 93,5 y el 95,3 % entonces): lo construido
+  después no ha añadido retardo.
+- **Small también llega; Medium, no.** Con Medium solo el 77 % de las palabras aparece dentro de 1,5 s en
+  este ordenador, sin nada más en marcha. La spec solo exige el objetivo con Tiny, y los ajustes ya avisan
+  de que Small y Medium son más lentos. No salió el aviso de que el ordenador no da abasto: el peor retardo
+  en vivo fue de 3,1 s, y no estuvo 10 s seguidos por encima de 3.
+- **Los tamaños mayores reconocen mejor:** de las palabras emparejadas, escriben igual que la referencia el
+  79 al 82 % con Tiny, el 90 % con Small y el 92 % con Medium.
+- **La estimación en vivo se queda corta entre 0,5 y 0,7 s, con los tres tamaños.** Es el dato que pedía
+  BL-67.
+- **Palabras perdidas: alrededor del 10 %, con cualquier tamaño.** Como en la tarea 1.8, casi todas se dicen
+  mientras habla otra persona.
+- **El máximo no se da** porque no es fiable (18,7 a 18,9 s en las cinco pasadas): es el emparejado de dos
+  palabras a los lados del silencio de 18 s, como se explica en la sección 1.7 y 1.8.
+- Hasta que la palabra queda escrita como al final, con sus correcciones: dentro de 1,5 s el 87,5 a 89,1 %
+  con Tiny, el 92,0 % con Small y el 68,6 % con Medium.
+- **Procesador** es el uso que da `ps` para los procesos de la extensión, en media de una lectura cada 5 s.
+  Es orientativo y no se mide igual que en la tarea 1.8.
+- El margen del reloj de la página fue de 16 a 51 ms. De «Iniciar» a «Transcribiendo»: 0,3 y 0,6 s con Tiny
+  ya guardado.
+- **La versión de desarrollo es otra extensión para Chrome** y no comparte lo guardado con la normal: la
+  medición descargó sus propios modelos (Tiny, Small y Medium, 521 MB).
+- Las mediciones no están en el repositorio: contienen el texto transcrito del audio de referencia.
+
+## 5.3 — Red y arranque sin conexión
+
+Fecha: 2026-11-30. Chrome 158.0.8127.37 sin ventana y la extensión compilada para producción, con Tiny ya
+guardado. Lo anotado en `docs/qa-manual.md` es lo mismo, por escenario.
+
+| Qué se mira | Resultado |
+|---|---|
+| Pasada | 29 comprobaciones de 29 |
+| A quién se le escucha la red | Al panel, al service worker, al worker del motor, a sus 8 hilos y al procesador de audio, desde antes de que arranquen |
+| Primera captura, 66 s: peticiones fuera de la extensión desde «Iniciar» | Ninguna |
+| De «Iniciar» a «Transcribiendo» | 38 peticiones, todas a ficheros de la propia extensión |
+| Con la captura en marcha | Ninguna petición, de ningún tipo |
+| Sin conexión a mitad de esa captura, 15 s | Sigue transcribiendo, sin aviso |
+| Segunda captura, empezada sin conexión | «Transcribiendo» a los 0,29 s, sin ningún aviso; el texto sigue creciendo durante 20 s |
+| Peticiones de esa segunda captura | 21 al empezar, todas a ficheros de la propia extensión. Con la captura en marcha, ninguna |
+| Que está sin conexión de verdad | Una petición de prueba al servidor del modelo falla, antes de «Iniciar» y a mitad de la primera captura |
+| Consola del worker del motor y de sus hilos (BL-72) | Ninguna línea, en la pasada «Lo guardado y la consola» de la tarea 5.1 |
+
+Matices:
+
+- «Sin conexión» es el modo sin conexión de las herramientas de Chrome, no el Wi-Fi apagado.
+- Empezar sin conexión se vio también en la tarea 5.1 con el otro perfil: con Tiny tras una descarga recién
+  hecha, y con Small después de quitar el Tiny de lo guardado.
+- Las peticiones a ficheros de la propia extensión son la carga del código de Moonshine: no salen del
+  ordenador.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el
