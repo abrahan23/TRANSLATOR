@@ -659,6 +659,7 @@ No se descarga nada. Los escenarios, uno a uno, están en `docs/qa-manual.md`.
 | Captura normal con Tiny: el detalle antes, durante y después, y en una captura nueva | 13 de 13 |
 | Small con 32 hilos ocupando el procesador | 11 de 11 |
 | Tiny con 48 hilos | 11 de 11 |
+| Medium con 16 hilos (2026-11-29) | 11 de 11 |
 | Tareas 3.4, 4.1 y 4.3, repetidas con el panel nuevo | 51 de 51, 38 de 38 y 33 de 33 |
 
 | Qué se mira | Resultado |
@@ -690,8 +691,14 @@ Matices:
 - **Con el motor parado del todo, la captura termina por fallo del motor** a los 15 s (D2), unos segundos
   después del aviso de que el ordenador no da abasto. Pasó sin buscarlo en una de dos pasadas con 48 hilos y
   se repitió a propósito con 64. Anotado en BL-68.
-- **Sin recorrer con Medium.** El 2026-11-28 el servidor del modelo dejó de aceptar conexiones desde esta red
-  (BL-69) antes de poder descargarlo. De paso se vio en un caso real el límite de 30 s del panel.
+- **Con Medium, un día después.** El 2026-11-28 el servidor del modelo dejó de aceptar conexiones desde esta
+  red (BL-69) antes de poder descargarlo; de paso se vio en un caso real el límite de 30 s del panel. El
+  2026-11-29 volvía a contestar: el panel descargó Medium (305 MB) y pasó a «Transcribiendo» a los 18,0 s
+  de «Iniciar»; ya guardado, a los 1,0 s. Sin carga, este ordenador aguanta Medium: retardo habitual de 0,2
+  a 0,3 s y peor de 0,5 a 0,6 s. Con 16 hilos ocupando el procesador, el aviso sale a los 13,4 s, con la
+  sugerencia de tamaño; 8 s después la captura sigue y el peor retardo es de 16,8 s; al quitar la carga, el
+  aviso se retira a los 8,1 s. Con 32 hilos Medium se para del todo: aviso a los 14,7 s y fin de la
+  captura por fallo del motor 5,2 s después (BL-68).
 - Una actualización de texto tardía vale como retardo durante 5 s si no llega otra. Es una concreción de la
   regla de D11, para que un texto tardío seguido de silencio no dispare el aviso. El valor es una elección.
 - El panel se pone al día una vez por segundo, no con cada texto.

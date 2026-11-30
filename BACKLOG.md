@@ -908,6 +908,8 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     verdad tarda más en decirse.
   - **C. Distinguir los dos casos:** preguntar al worker si sigue vivo antes de darlo por caído. Si
     contesta, la captura sigue con el aviso. Más piezas, y sin comprobar que un worker saturado conteste.
+- **Visto otra vez con Medium** (2026-11-29): con 32 hilos ocupando el procesador, aviso a los 14,7 s y fin
+  de la captura por fallo del motor 5,2 s después. Con 16 hilos el motor va lento pero avanza, y no termina.
 - **Retomada en la tarea 4.5** (2026-11-28): con el worker terminado a mano, el panel da el motor por caído
   a los 15,2 s, como fija el diseño. El mismo cruce se ve también ahí: entre 0,3 y 1,3 s antes del fallo
   sale el aviso de que el ordenador no da abasto, porque un motor muerto acumula audio sin recoger. Sigue
@@ -922,6 +924,7 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   mínimo. Las dos veces respondían con normalidad otros sitios. El 28 falló también yendo a su dirección ya
   resuelta, que es de Cloudflare. Mientras dura, quien no tenga el modelo guardado no puede empezar: el panel
   lo dice a los 30 s y ofrece «Reintentar». Quien ya lo tiene no lo nota.
+- **Después:** el domingo 2026-11-29 a las 19:25 contestaba con normalidad.
 - **Sin comprobar:** si es el servidor, el operador de esta red u otra cosa. Las dos veces fue en fin de
   semana por la tarde; puede ser casualidad.
 - **Opciones:**

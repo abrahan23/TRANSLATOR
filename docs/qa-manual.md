@@ -43,7 +43,8 @@ se ha podido recorrer está dicho.
   entre las 10:08 y las 10:21, se recorrieron los escenarios en los que la descarga avanza: con el servidor
   real y partiendo de un perfil vacío. Volvió a pasar el 2026-11-28, de las 19:35 a las 21:33 como mínimo:
   el servidor no aceptaba conexiones, ni siquiera yendo a su dirección ya resuelta, mientras otros sitios
-  respondían con normalidad. Por eso la tarea 4.4 no se ha recorrido con el tamaño Medium (BL-69).
+  respondían con normalidad (BL-69). El 2026-11-29 a las 19:25 volvía a contestar, y ese día se recorrió la
+  tarea 4.4 con el tamaño Medium.
 - **Procesador ocupado** (tarea 4.4). Para que el motor no dé abasto se abre, en el Chrome de la prueba,
   una pestaña con hilos que no hacen nada útil: compiten con el motor de igual a igual. Ocupar el procesador
   con procesos de fuera de Chrome no basta en este ordenador: macOS da prioridad a Chrome.
@@ -263,17 +264,18 @@ del panel. Las medidas están en `docs/medicion.md` (4.3).
 ## Retardo a la vista y aviso de que el ordenador no da abasto
 
 Recorrido el 2026-11-28 con Chrome 158.0.8127.37, sin descargar nada: Tiny y Small ya estaban guardados.
-Son los escenarios de la tarea 4.4. El panel tiene un detalle «Diagnóstico», cerrado mientras no se abra,
+Con Medium, el 2026-11-29, después de descargarlo desde el panel (305 MB). Son los escenarios de la tarea
+4.4. El panel tiene un detalle «Diagnóstico», cerrado mientras no se abra,
 que el script abre y lee una vez por segundo. Las medidas están en `docs/medicion.md` (4.4).
 
 | Escenario | Resultado | Detalle |
 |---|---|---|
 | Consulta del retardo durante una captura | Cumple, con un matiz | Con Tiny y voz en la pestaña, el detalle dice «Retardo habitual: 0,1 s. Peor: 0,6 s.» y las cifras cambian mientras dura la captura (seis textos distintos en 40 s). El peor no baja nunca. Matiz: la cifra es una estimación de lo que tarda el motor y se queda corta; medido palabra a palabra, el retardo habitual con Tiny es de 0,6 s (BL-67). El propio detalle lo avisa: «Es una estimación: cuenta lo que tarda el motor. El retardo real de cada palabra es mayor.» |
-| La transcripción se queda atrás con un tamaño grande | Cumple con Small; **con Medium, pendiente** | Con Small y 32 hilos ocupando el procesador: el retardo pasa de 3 s a los 4 s y, a los 13,5 s, el panel dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso. En los ajustes puedes elegir un tamaño de modelo más pequeño.» La captura continúa: el panel sigue en «Transcribiendo», con su aviso de captura, y el tamaño elegido sigue siendo Small. Medium no se ha podido descargar: el servidor no aceptaba conexiones (ver arriba). Sigue el mismo camino que Small. |
+| La transcripción se queda atrás con un tamaño grande | Cumple, con Medium y con Small | Con Medium y 16 hilos ocupando el procesador: el retardo pasa de 3 s a los 4 s y, a los 13,4 s, el panel dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso. En los ajustes puedes elegir un tamaño de modelo más pequeño.» La captura continúa: 8 s después sigue en «Transcribiendo», con su aviso de captura, el peor retardo ha subido a 16,8 s y el tamaño elegido sigue siendo Medium. Sin carga, este ordenador aguanta Medium: retardo habitual de 0,2 a 0,3 s. Con Small y 32 hilos ocupando el procesador: el retardo pasa de 3 s a los 4 s y, a los 13,5 s, el panel dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso. En los ajustes puedes elegir un tamaño de modelo más pequeño.» La captura continúa: el panel sigue en «Transcribiendo», con su aviso de captura, y el tamaño elegido sigue siendo Small. |
 | La transcripción se queda atrás con Tiny | Cumple | Con Tiny y 48 hilos. Tiny aguanta más: el retardo habitual sube poco a poco hasta 1,5 s y el aviso tarda 57,7 s en salir (20,2 s en una pasada anterior). Dice «Este ordenador no puede transcribir al ritmo de la llamada: el texto llega con retraso.», sin sugerir otro tamaño. La captura continúa. |
-| El retardo vuelve a la normalidad | Cumple | Con Small, al cerrar la pestaña que ocupaba el procesador, el motor se pone al día y el aviso se retira 9,1 s después, con la captura todavía en marcha; ha seguido llegando texto. Con Tiny, 1,1 s después de quitar la carga; en la pasada anterior se había retirado solo, con el procesador todavía ocupado, en cuanto el retardo bajó de 3 s. |
+| El retardo vuelve a la normalidad | Cumple | Con Medium, el aviso se retira 8,1 s después de cerrar la pestaña que ocupaba el procesador, con la captura todavía en marcha; durante toda la pasada ha seguido llegando texto (de 94 a 424 letras). Con Small, al cerrar la pestaña que ocupaba el procesador, el motor se pone al día y el aviso se retira 9,1 s después, con la captura todavía en marcha; ha seguido llegando texto. Con Tiny, 1,1 s después de quitar la carga; en la pasada anterior se había retirado solo, con el procesador todavía ocupado, en cuanto el retardo bajó de 3 s. |
 | Fuera de la spec: el detalle antes y después de una captura | Correcto | Antes de capturar: «Retardo: sin medir todavía.» Al detener, las cifras de la captura se quedan a la vista y ya no cambian. Una captura nueva empieza de cero: «Retardo habitual: sin texto todavía.» hasta que llega texto. |
-| Fuera de la spec: el motor se queda parado del todo | **La captura termina** | Con 64 hilos, Small no avanza nada. El aviso sale a los 12,9 s y, 7 s después, la captura termina con «El motor de transcripción ha fallado. El texto se conserva; pulsa «Iniciar» para seguir.» Es la regla de los 15 segundos sin que el motor complete nada (D2): un motor parado del todo no se distingue de uno caído. No queda nada en marcha y el texto se conserva. Anotado en el BACKLOG (BL-68). |
+| Fuera de la spec: el motor se queda parado del todo | **La captura termina** | Con 64 hilos, Small no avanza nada. El aviso sale a los 12,9 s y, 7 s después, la captura termina con «El motor de transcripción ha fallado. El texto se conserva; pulsa «Iniciar» para seguir.» Es la regla de los 15 segundos sin que el motor complete nada (D2): un motor parado del todo no se distingue de uno caído. No queda nada en marcha y el texto se conserva. Lo mismo con Medium y 32 hilos: aviso a los 14,7 s y fin de la captura 5,2 s después. Anotado en el BACKLOG (BL-68). |
 | Fuera de la spec: procesador ocupado desde fuera de Chrome | No llega a avisar | Con 16 y con 48 procesos ocupando el procesador durante tres minutos, Small sigue al ritmo de la llamada en este ordenador: retardo habitual de 0,5 s y peor de 2,0 s. No sale el aviso, que es lo correcto. |
 
 ## Fallo del motor de transcripción
@@ -313,11 +315,10 @@ y en el historial de Chrome, que no es de la extensión.
 
 ## Pendiente
 
-1. De la tarea 4.4: forzar el aviso con el tamaño Medium, cuando el servidor del modelo vuelva a contestar.
-   Hasta entonces la tarea no está marcada.
-2. De la tarea 4.2, sin recorrer en Chrome: el tamaño Medium; la falta de espacio y el servidor que responde
-   con un error; cerrar el panel a mitad de una descarga; y el panel y los ajustes esperando la misma
-   descarga cuando esta falla.
+1. De la tarea 4.2, sin recorrer en Chrome: la falta de espacio y el servidor que responde con un error;
+   cerrar el panel a mitad de una descarga; y el panel y los ajustes esperando la misma descarga cuando esta
+   falla. El tamaño Medium se descargó desde el panel el 2026-11-29 (de «Iniciar» a «Transcribiendo», 18,0
+   s), sin mirar el progreso paso a paso.
 3. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
 4. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
    panel con su X durante una captura y la tienda de extensiones como página protegida.
