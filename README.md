@@ -30,6 +30,10 @@ Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tas
 - Conexión a internet la primera vez que se usa cada tamaño: se descarga el modelo de voz (51 MB
   con Tiny) desde `download.moonshine.ai` y queda guardado en el navegador. Después funciona sin
   conexión.
+- Memoria libre. Mientras transcribe, la extensión ocupa entre 0,4 y 0,5 GB con Tiny y entre 0,7 y
+  0,9 GB con Small o Medium; al cargar Medium llega a 1,4 GB durante un momento. Al detener, el
+  motor se cierra y la extensión vuelve a unos 0,2 GB. Medido una vez con cada tamaño en un MacBook
+  Air M1 ([docs/medicion.md](docs/medicion.md), 4.7).
 
 ## Compilar
 

@@ -780,6 +780,9 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     dejado de capturar».
   - **D10** no nombra «Deteniendo…», ni el intento que no empieza porque otra ventana ya captura, ni el que
     no empieza por otro motivo.
+  - **La memoria del motor** (en el contexto, D3, D9 y los riesgos) figura como «entre 0,5 y 0,9 GB con
+    Tiny». Medida en la tarea 4.7 con la extensión terminada: de 0,4 a 0,5 GB todo el proceso de la
+    extensión con Tiny, y de 0,7 a 0,9 GB con Small y Medium.
 - **Opciones:**
   - **A. Retocar esas frases ahora:** unas líneas, y el diseño vuelve a decir lo que hay.
   - **B. Retocarlas al cerrar el change** (tarea 5.5), junto con lo que salga en las tareas que faltan: un

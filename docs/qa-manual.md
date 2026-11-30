@@ -1,20 +1,19 @@
 # Escenarios recorridos en Chrome
 
-Escenarios de las specs comprobados en un Chrome de verdad, con su resultado y su fecha. De momento están
-los de `modelo-de-voz` que se ven en la página de ajustes (tareas 2.4 y 2.5) y en el panel (tarea 4.2), los
-de `captura-audio-pestana` sobre el fin de la captura y la pestaña que no se puede capturar (tarea 3.4) y
-sobre el aviso de captura (tarea 4.3), y los de `transcripcion-en-vivo` sobre el texto del panel (tarea 4.1),
-el aviso de solo inglés y la vista que sigue al texto (tarea 4.3), el retardo a la vista y el aviso de
-que el ordenador no da abasto (tarea 4.4), y el fallo del motor (tarea 4.5). También está lo que la
-extensión guarda y lo que escribe en la consola (tarea 4.6). Los demás se añaden en la tarea 4.7. Lo que no
-se ha podido recorrer está dicho.
+Los 60 escenarios de las tres specs (`captura-audio-pestana`, 15; `modelo-de-voz`, 24;
+`transcripcion-en-vivo`, 21), comprobados en un Chrome de verdad, con su resultado y su fecha. Cada
+escenario es una fila que empieza por su nombre, en la sección de su requisito. Se han ido recorriendo
+tarea a tarea, entre el 2026-11-22 y el 2026-11-29, con la extensión de cada momento; la tarea 5.1 los
+recorre todos otra vez con la extensión terminada y cargada desde cero. Lo que no se ha podido recorrer
+está dicho, y al final hay una lista de lo pendiente.
 
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
   y, para lo que necesita que la descarga avance o una captura de verdad, 2026-11-23. Los escenarios de las
   tareas 3.4 y 4.1, el 2026-11-25 con Chrome 158.0.8127.37. Los de la tarea 4.2, el 2026-11-27 con ese
-  mismo Chrome, y los de la 4.3, la 4.4, la 4.5 y la 4.6, el 2026-11-28.
+  mismo Chrome, y los de la 4.3, la 4.4, la 4.5 y la 4.6, el 2026-11-28. Los de la 4.7 y el tamaño Medium
+  de la 4.4, el 2026-11-29.
 - **El clic en el icono** es el del protocolo de depuración (`Extensions.triggerAction`), no el del ratón:
   sin ventana no hay icono que pulsar.
 - **La extensión que corre es la compilada.** Un perfil que ya tenía la extensión puede seguir con el
@@ -56,6 +55,15 @@ se ha podido recorrer está dicho.
   del motor, la de sus ocho hilos y la del service worker. Con Chrome ya cerrado busca las frases
   transcritas, en UTF-8 y en UTF-16, en todos los ficheros del perfil. Como control busca también el título
   de la pestaña de prueba, que sí está: Chrome lo guarda en su historial.
+- **Lo que se oye** (tarea 4.7). Sin ventana nadie oye el audio. En su lugar, la pestaña de la llamada
+  reproduce un tono fijo de 440 Hz y una sonda mide, en la página del panel, lo que la extensión manda a la
+  salida de audio. La sonda no cambia el código de la extensión y deja esa salida a volumen cero. También se
+  mira que Chrome da la pestaña por audible y que su reloj de audio no se separa del reloj real.
+- **Voz sin silencios** (tarea 4.7). El audio de referencia tiene un silencio de 18 s (del segundo 29 al
+  48). Para los pasos que esperan texto se usa el tramo del segundo 48 al 172, que no tiene ninguno de más
+  de 3 s.
+- **Red** (tarea 4.7). Se registran las peticiones del panel, del service worker, del worker del motor, de
+  sus ocho hilos y del procesador de audio, desde antes de que arranquen.
 - **Descarga frenada.** Para que dé tiempo a verla, la velocidad se limita con las herramientas de Chrome
   (entre 0,5 y 6 MB/s, según el caso).
 - **Parada a mitad de un fichero.** Ni el modo sin conexión ni el límite de velocidad de Chrome dejan una
@@ -147,6 +155,25 @@ Chrome 157.0.8103.80, después de añadir el límite de 30 segundos (tarea 2.5).
 | El servidor de descarga no contesta, en el panel | Cumple (2026-11-27) | Con la red limitada a 1 byte por segundo, que deja la petición sin respuesta: el panel está **30,0 s** en «Descargando el modelo de voz: 35 de 51 MB», con «Cancelar»; después dice el texto de falta de conexión con el servidor y ofrece «Reintentar». No queda nada en marcha ni se guarda nada más. Antes de la tarea 4.2 el panel descargaba por su cuenta, sin este límite: 76 s en «Preparando…» y un error de Chrome sin pulir. Visto además en un caso real el 2026-11-28, con el servidor sin aceptar conexiones: 30,0 s en «Descargando el modelo de voz…», el mismo texto y «Reintentar». |
 | Los datos dejan de llegar a mitad de un fichero | Cumple (2026-11-23) | Con la red limitada a 0,5 MB/s, a los 37 de 51 MB (a mitad del cuarto fichero) se pausa el proceso de red del Chrome de la prueba. La fila sigue en «Descargando: 37 de 51 MB», con «Cancelar», durante **30,0 s**; después pasa a «Descarga no completada», con «Reintentar» y «La descarga del modelo de voz no se ha completado: se ha cortado antes de terminar.» La petición queda cancelada, el fichero a medias no se guarda y no queda ningún bloqueo tomado. |
 | Una descarga lenta que sigue avanzando no falla | Cumple (2026-11-23) | Con la red limitada a 60 kB/s durante 80 s: la fila avanza un megabyte cada 17 s (de 35 a 40 de 51 MB) y no falla; «Cancelar» responde al instante. Con 300 bytes por segundo durante 100 s (llegan 1 500 bytes cada 5 s): tampoco falla. |
+
+## Inicio de la captura, pestaña objetivo y audio de la llamada
+
+Recorrido el 2026-11-29 con Chrome 158.0.8127.37 y el Tiny ya guardado: no se descarga nada. Son los
+escenarios de `captura-audio-pestana` que faltaban en esta lista (tarea 4.7): los requisitos «La captura
+empieza solo por acción expresa del usuario», «La pestaña que se captura está identificada», «La llamada
+sigue oyéndose durante la captura» y «Una sola captura activa». Se vieron por primera vez en las tareas 3.2
+y 3.3 (`docs/medicion.md`). Hay dos pestañas: la de la llamada y otra. Las medidas están en
+`docs/medicion.md` (4.7).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| Inicio en la pestaña de la llamada | Cumple | Con el clic en el icono desde la pestaña de la llamada y Tiny guardado, «Iniciar» pasa a «Transcribiendo» en 0,4 s. Chrome da por capturada esa pestaña y ninguna otra, y el panel muestra el aviso de captura. |
+| Abrir el panel no captura nada | Cumple | Con el panel abierto y sin pulsar «Iniciar», 4 s después: ninguna pestaña capturada, ningún bloqueo, ningún motor en marcha, nada de audio hacia la salida y ninguna petición de red. Lo guardado no cambia. |
+| Pestaña objetivo antes de iniciar | Cumple | El panel dice «Pestaña: Llamada de prueba 4.7», el título de la pestaña del clic. |
+| El usuario cambia de pestaña durante la captura | Cumple | Con la otra pestaña a la vista durante 8 s, sin clic en el icono: Chrome sigue dando por capturada la de la llamada, el panel sigue en «Transcribiendo» con su título y el texto sigue creciendo (de 392 a 549 letras). |
+| Audio durante la captura | Cumple, medido y sin oírlo | El panel manda la pestaña a la salida de audio por una sola vía. En 20 lecturas durante 6 s, lo que va a la salida es el tono de la pestaña al mismo volumen (entre 0,1760 y 0,1775; el tono es 0,1768), sin cortes. Chrome da la pestaña por audible y sin silenciar, antes y durante. Su reloj de audio se separa 4 ms del real al empezar la captura. Falta oírlo: tarea 5.4. |
+| Audio al terminar la captura | Cumple, medido y sin oírlo | Con el tono sonando, «Detener»: la pestaña deja de estar capturada, la vía de audio del panel se cierra y Chrome sigue dando la pestaña por audible y sin silenciar. Su reloj de audio se separa 24 ms del real en ese paso: no se para. Falta oírlo: tarea 5.4. |
+| Clic en el icono desde otra pestaña con una captura activa | Cumple | El clic llega: la extensión anota la otra pestaña. La captura de la primera continúa, sigue habiendo una sola pestaña capturada y un solo bloqueo, y el panel sigue diciendo «Pestaña: Llamada de prueba 4.7» y «Transcribiendo», con texto nuevo (de 549 a 717 letras). Al detener, el panel pasa a mostrar la otra pestaña, la del último clic. |
 
 ## Fin de la captura
 
@@ -296,6 +323,20 @@ Sin recorrer en Chrome: las otras dos formas en que el motor se da por caído (M
 o una llamada al worker devuelve un error). No se conoce forma de provocarlas a mano; tienen pruebas
 automáticas desde la tarea 3.1.
 
+## Texto en vivo, red y medición del retardo
+
+Recorrido el 2026-11-29 con Chrome 158.0.8127.37 y el Tiny ya guardado, salvo la medición del retardo. Son
+los escenarios de `transcripcion-en-vivo` que faltaban en esta lista (tarea 4.7): los requisitos «Texto en
+vivo mientras se habla», «Objetivo de retardo del texto original» y «El audio y el texto no salen del
+ordenador». Las medidas están en `docs/medicion.md` (4.7).
+
+| Escenario | Resultado | Detalle |
+|---|---|---|
+| Alguien habla en la llamada | Cumple | Con voz en la pestaña, leyendo el panel cada 0,1 s durante 25 s: el texto cambia 41 veces y en 25 de esas lecturas la frase abierta ha crecido sin haberse cerrado todavía. Al final hay 8 frases cerradas y 392 letras. |
+| Medición con el audio de referencia | Cumple en la primera medición; se repite en la tarea 5.2 | Tarea 1.8, 2026-11-20, con la versión de desarrollo de entonces y Tiny: entre el 93,5 y el 95,3 % de las palabras aparece dentro de 1,5 segundos (`docs/medicion.md`, 1.7 y 1.8). El objetivo es el 90 %. Con la extensión terminada no se ha medido todavía. |
+| Tráfico de red durante una captura | Cumple | Captura de 66 s, con el registro de red puesto en el panel, el service worker, el worker del motor, sus ocho hilos y el procesador de audio. Desde «Iniciar» no hay ninguna petición fuera de la extensión. Entre «Iniciar» y «Transcribiendo» se cargan 38 ficheros de la propia extensión (el código de Moonshine); con la captura en marcha, ninguna petición de ningún tipo. |
+| Se pierde la conexión durante una captura | Cumple | Con el modo sin conexión de Chrome puesto a mitad de la captura, durante 15 s: el panel sigue en «Transcribiendo» sin ningún aviso y el texto sigue creciendo (de 717 a 971 letras, de 15 a 20 frases). Que está sin conexión de verdad se comprueba después: una petición de prueba al servidor del modelo falla. |
+
 ## El texto no sale del panel
 
 Recorrido el 2026-11-28 con Chrome 158.0.8127.37, sin descargar nada. Es la comprobación de la tarea 4.6
@@ -319,12 +360,16 @@ y en el historial de Chrome, que no es de la extensión.
    cerrar el panel a mitad de una descarga; y el panel y los ajustes esperando la misma descarga cuando esta
    falla. El tamaño Medium se descargó desde el panel el 2026-11-29 (de «Iniciar» a «Transcribiendo», 18,0
    s), sin mirar el progreso paso a paso.
-3. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
-4. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
+2. En un Chrome con ventana: abrir los ajustes con el clic derecho en el icono → «Opciones».
+3. En un Chrome con ventana: el clic con el ratón en el icono desde una página del navegador, cerrar el
    panel con su X durante una captura y la tienda de extensiones como página protegida.
-5. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión» y «Transcribir sin conexión». Están vistos con
-   el modo sin conexión de Chrome.
-6. En un Chrome con ventana: terminar el motor desde la consola de las herramientas de Chrome (tarea 4.5).
+4. Con el Wi-Fi apagado de verdad: «Primer uso sin conexión», «Transcribir sin conexión» y «Se pierde la
+   conexión durante una captura». Están vistos con el modo sin conexión de Chrome.
+5. En un Chrome con ventana: terminar el motor desde la consola de las herramientas de Chrome (tarea 4.5).
    Está visto con el Chrome sin ventana.
-7. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
+6. En un Chrome con ventana: subir a releer con el ratón o el teclado y usar «Ir al texto más reciente». La
    rueda del ratón está vista con el Chrome sin ventana.
+7. Con oídos, en una llamada real (tarea 5.4): «Audio durante la captura» y «Audio al terminar la captura».
+   Están medidos, no escuchados. El 2026-11-20 el usuario oyó un vídeo durante una captura.
+8. Con la extensión terminada (tarea 5.2): «Medición con el audio de referencia».
+9. Con la extensión cargada desde cero (tarea 5.1): los 60 escenarios otra vez, en una sola pasada.

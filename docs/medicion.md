@@ -801,6 +801,82 @@ Matices:
   único sitio. Para comprobar que detectan errores se cambió el código de 50 formas, una cada vez: 48
   hicieron fallar alguna prueba a la primera y, con dos pruebas más, las 50. Total: 544 pruebas.
 
+## 4.7 — Los escenarios que faltaban, la memoria del motor y el README desde una copia limpia
+
+Fecha: 2026-11-29. Chrome 158.0.8127.37 sin ventana y la extensión compilada. Los escenarios, uno a uno,
+están en `docs/qa-manual.md`, que desde esta tarea tiene los 60 de las tres specs. Que figuran los 60 se ha
+comprobado con un script que busca el nombre de cada escenario de las specs entre las filas de la lista.
+
+**Los once escenarios que faltaban** (inicio de la captura, pestaña objetivo, audio de la llamada, texto
+mientras se habla, red y conexión). Una sola captura de 66 s con Tiny ya guardado, sin descargar nada.
+
+| Pasada | Comprobaciones cumplidas |
+|---|---|
+| Primera | 23 de 25. Los dos fallos eran de la prueba (ver los matices) |
+| Segunda, con la prueba corregida | 25 de 25 |
+
+| Qué se mira | Resultado |
+|---|---|
+| Panel abierto sin pulsar «Iniciar», 4 s | Sin captura, sin bloqueo, sin motor, sin audio hacia la salida y sin peticiones |
+| De «Iniciar» a «Transcribiendo» | 0,38 s |
+| Lo que el panel manda a la salida, con un tono de 440 Hz en la pestaña | Valor eficaz entre 0,1760 y 0,1775 en 20 lecturas (el del tono es 0,1768). Una sola vía, a 48 000 Hz |
+| Reloj de audio de la pestaña frente al reloj real | Se separan 3,6 ms al empezar la captura y 23,8 ms al detenerla |
+| Chrome da la pestaña por audible y sin silenciar | Antes, durante y después de la captura |
+| Texto con voz, leyendo el panel cada 0,1 s durante 25 s | 41 cambios; en 25 lecturas la frase abierta ha crecido sin cerrarse. 392 letras y 8 frases |
+| Otra pestaña a la vista, 8 s | Sigue capturada la de la llamada; de 392 a 549 letras |
+| Clic en el icono desde la otra pestaña, 8 s | Una pestaña capturada y un bloqueo; de 549 a 717 letras; el panel no cambia de título |
+| Peticiones de «Iniciar» a «Transcribiendo» | 38, todas a ficheros de la propia extensión: 19 del panel, 18 del worker del motor y 1 del procesador de audio |
+| Peticiones con la captura en marcha (66 s) | Ninguna |
+| Sin conexión a mitad de la captura, 15 s | Sigue en «Transcribiendo», sin aviso; de 717 a 971 letras |
+| «Detener» | La vía de audio del panel se cierra y la pestaña deja de estar capturada |
+
+**Memoria que ocupa el motor.** Memoria residente (`ps`) de los procesos de Chrome que llevan las páginas
+de la extensión: el panel, con el motor dentro, los ajustes y el service worker. Una pasada por tamaño, con
+45 s de voz.
+
+| Momento | Tiny | Small | Medium |
+|---|---|---|---|
+| Panel abierto, sin capturar | 202 MB | 208 MB | 191 MB |
+| Al empezar a transcribir | 508 MB | 867 MB | 1 362 MB |
+| A los 5 s de voz | 460 MB | 881 MB | 672 MB |
+| A los 15 s | 467 MB | 885 MB | 673 MB |
+| A los 30 s | 395 MB | 724 MB | 725 MB |
+| A los 45 s | 397 MB | 724 MB | 732 MB |
+| 5 s después de «Detener» | 188 MB | 187 MB | 174 MB |
+| 20 s después | 185 MB | 156 MB | 177 MB |
+
+**El README, seguido desde una copia limpia.** Una carpeta nueva con solo los ficheros versionados (91),
+sin `node_modules`, sin compilación y sin el audio de referencia; y un perfil de Chrome vacío.
+
+| Paso del README | Resultado |
+|---|---|
+| `npm install` | 153 paquetes en 3 s (ya estaban en la caché de npm de este ordenador), sin avisos de seguridad |
+| `npm run build` | Compila; la extensión ocupa 14 MB |
+| Cargarla y hacer clic en el icono | El panel se abre con el título de la pestaña y «Iniciar» |
+| Primer «Iniciar» | Descarga Tiny (51 MB en 7,2 s), con «Cancelar» a la vista, y pasa sola a «Transcribiendo» a los 7,8 s |
+| Texto | 201 letras y 5 frases a los 14,6 s, con el aviso de captura |
+| «Detener» y otro «Iniciar» | «Transcribiendo» a los 0,3 s, sin descargar; el texto nuevo va en otro bloque |
+| Comprobaciones | 9 de 9 |
+| `npm test` en la copia limpia | 543 pruebas pasan y 1 se salta: la que compara el recorte de la frase de calentamiento con el audio de referencia, que en una copia limpia no está |
+
+Matices:
+
+- **Los dos fallos de la primera pasada eran de la prueba.** Uno contaba el service worker como si fuera
+  el motor. El otro esperaba texto nuevo durante un silencio de 18 s que tiene el audio de referencia (del
+  segundo 29 al 48); desde entonces se usa el tramo del 48 al 172.
+- **El audio está medido, no escuchado.** Lo que el panel manda a la salida es igual al tono de la pestaña,
+  pero nadie lo ha oído salir del altavoz. Eso es de la tarea 5.4.
+- **La memoria es una sola medida por tamaño**, y de todo el proceso de la extensión, no solo del motor. Lo
+  que añade el motor es la diferencia con el panel abierto: de 0,2 a 0,3 GB con Tiny y de 0,5 a 0,7 GB con
+  Small y Medium, con un pico de 1,2 GB al cargar Medium. El diseño daba de 0,5 a 0,9 GB con Tiny, medido
+  de otra forma antes de construir la extensión. Al detener, la memoria vuelve a la de antes.
+- **La medición del retardo no se ha repetido.** En la lista figura con el resultado de la tarea 1.8; con
+  la extensión terminada se mide en la tarea 5.2.
+- **«Cargar descomprimida» se hace por el protocolo de depuración**, no con el ratón en
+  `chrome://extensions`. El usuario la cargó a mano el 2026-11-20.
+- La pestaña de prueba de la copia limpia reproduce el audio de referencia de este ordenador: en la copia
+  limpia no hay ninguno, y el README dice que para probar vale cualquier vídeo en inglés.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el
