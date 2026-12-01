@@ -1,6 +1,6 @@
 # TRANSLATOR
 
-Extensión de Chrome que transcribe en vivo, **en tu propio ordenador**, lo que se dice en una llamada
+Extensión de Chrome que transcribe y traduce en vivo, **en tu propio ordenador**, lo que se dice en una llamada
 o videollamada abierta en una pestaña. El audio y el texto no salen del equipo.
 
 Es el primer paso de un producto más amplio: transcribir, traducir (primero de inglés a español) y
@@ -16,16 +16,23 @@ Versión mínima, para comprobar que la pieza principal funciona de punta a punt
   Small o Medium y descargar el modelo antes de la llamada; el panel transcribe con el elegido.
 - Si el modelo no está guardado, «Iniciar» lo descarga: el panel muestra cuánto lleva, se puede
   cancelar y, al terminar, la transcripción empieza sola.
-- Todavía no hay traducción, ni contexto técnico, ni captura del micrófono.
+- Traduce al español cada línea en cuanto se cierra, con el traductor integrado de Chrome. Falta
+  traducir la línea que todavía se está diciendo, elegir otro idioma de destino y los avisos de
+  fallo con reintento.
+- Todavía no hay contexto técnico ni captura del micrófono.
 - Los avisos están en español: los de la pestaña (página del navegador, pestaña cerrada, extensión
   sin activar en ella) y los del modelo (descarga que no se completa, con «Reintentar»; modelo
   guardado que no arranca, con «Volver a descargar»).
 
-Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tasks.md](openspec/changes/transcripcion-en-vivo/tasks.md).
+Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tasks.md](openspec/changes/transcripcion-en-vivo/tasks.md)
+y, para la traducción, [openspec/changes/traduccion-en-vivo/tasks.md](openspec/changes/traduccion-en-vivo/tasks.md).
 
 ## Requisitos
 
 - Google Chrome 116 o posterior (probado con Chrome 157 y 158 en macOS, Apple M1).
+- Para la traducción, Chrome 138 o posterior, de escritorio: usa el traductor integrado de Chrome
+  (probado con Chrome 158). La primera vez Chrome descarga el paquete del idioma, unos 100 MB para
+  inglés → español; después no vuelve a descargarlo.
 - Node.js 22 o posterior, con npm.
 - Conexión a internet la primera vez que se usa cada tamaño: se descarga el modelo de voz (51 MB
   con Tiny) desde `download.moonshine.ai` y queda guardado en el navegador. Después funciona sin
@@ -64,6 +71,11 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
 4. El texto aparece en el panel mientras se habla: en cursiva y gris mientras la frase sigue abierta,
    en normal cuando queda cerrada. La pestaña se sigue oyendo. Mientras se captura, el panel lo
    avisa arriba y recuerda que se transcribe en este ordenador y no se envía a ningún sitio.
+
+   Debajo de cada línea cerrada aparece su traducción al español, en azul. La primera vez, el panel
+   dice «Preparando la traducción…» o «Descargando la traducción: N %» mientras Chrome descarga el
+   paquete del idioma. La transcripción no espera: las líneas que ya estén escritas se traducen en
+   cuanto el traductor está listo.
 5. La vista sigue al texto nuevo. Si subes a releer, deja de moverse y aparece el botón «Ir al
    texto más reciente» para volver al final.
 6. Si el ordenador no puede transcribir al ritmo de la llamada (más de 3 segundos de retraso durante
@@ -72,7 +84,8 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
    captura: es una estimación de lo que tarda el motor, y el retardo real de cada palabra es mayor.
 7. Pulsa «Detener» para terminar. Si vuelves a pulsar «Iniciar», el texto nuevo va debajo del anterior,
    separado por una línea.
-8. «Limpiar» quita todo el texto del panel. Solo se puede pulsar con la transcripción detenida.
+8. «Limpiar» quita todo el texto del panel, con sus traducciones. Solo se puede pulsar con la
+   transcripción detenida.
 
 El clic en el icono es lo que da permiso a la extensión sobre esa pestaña: si quieres transcribir
 otra, haz clic en el icono estando en ella. Si la pestaña pasa a otro sitio web antes de pulsar
@@ -114,7 +127,9 @@ en el icono de TRANSLATOR → «Opciones».
 ## Privacidad
 
 - El audio se procesa dentro de la extensión. No se envía a ningún servidor.
-- La única petición de red es la descarga del modelo de voz, la primera vez.
+- La única petición de red de la extensión es la descarga del modelo de voz, la primera vez.
+- La traducción la hace Chrome en este ordenador. Lo único que Chrome descarga para ella es el
+  paquete del idioma, también la primera vez.
 - La extensión no pide permiso sobre ningún sitio web: solo `activeTab`, `tabCapture`, `sidePanel`
   y `storage`. Una prueba automática comprueba que esa lista no crece.
 - El texto transcrito vive en la página del panel: no se guarda ni se escribe en ningún registro.
@@ -180,6 +195,7 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `src/audio/` | Captura del audio de la pestaña y captura única: el bloqueo que el panel toma al pulsar «Iniciar», y cómo saben los ajustes y los demás paneles si hay una captura en marcha. |
 | `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. |
 | `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado), estimación del retardo, con el aviso de que el ordenador no da abasto, y registro de diagnóstico (lo único que escribe en la consola; nunca texto). |
+| `src/translation/` | Traducción: interfaz propia del traductor, adaptador del traductor integrado de Chrome, cola que traduce las líneas cerradas en orden y de una en una, y lo que el panel dice mientras el traductor se prepara. |
 | `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. |
 | `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |

@@ -1030,6 +1030,46 @@ Matices:
 - Las peticiones a ficheros de la propia extensión son la carga del código de Moonshine: no salen del
   ordenador.
 
+## Traducción — primeras comprobaciones (change `traduccion-en-vivo`, tareas 1.1 y 1.2)
+
+2026-11-30, Chrome 158 sin ventana, extensión compilada y el tramo 48–172 s del audio de referencia.
+
+| Qué se miró | Resultado |
+|---|---|
+| El traductor de Chrome dentro del panel de la extensión | Existe sin tocar el manifest y traduce: «Good morning, how are you?» → «Buenos días, ¿cómo estás?» |
+| Paquete inglés → español | 101 MB en el perfil (carpeta `TranslateKit`) más 78 MB de copia de instalación; con esta conexión, entre 2 y 4 s de descarga |
+| Recorrido de 24 comprobaciones en un perfil sin el paquete (Small) | 24 de 24. El panel enseña «Descargando la traducción: N %»; primera traducción a los 4,0 s de «Iniciar» |
+| El mismo recorrido con el paquete ya descargado (Tiny) | 24 de 24. Solo «Preparando la traducción…», sin descarga; primera traducción a los 3,9 s, al cerrarse la primera línea |
+| Del cierre de una línea a su traducción a la vista | mediana 10 y 15 ms, máximo 49 y 50 ms (13 líneas en cada pasada). La spec pide 0,5 s como mucho |
+| Cada traducción es la de su línea | 15 de 15 en cada pasada, comparando con la misma línea traducida aparte; también después de «Limpiar» |
+| Crear el traductor sin clic, con el paquete ya descargado | Funciona, en una página recién abierta y sin ninguna interacción |
+
+El recorrido mira: que la captura empieza sin esperar a la traducción, lo que dice el panel mientras el
+traductor se prepara, que cada traducción queda justo debajo de su línea y con su idioma marcado, el tiempo
+del cierre a la traducción, «Detener» con una línea abierta (no queda ninguna sin traducir), una segunda
+captura (el texto anterior conserva sus traducciones), y «Limpiar» seguido de otra captura (ninguna
+traducción vieja se cuela en las líneas nuevas).
+
+**Hallazgo: la primera vez, Chrome a veces rechaza la petición del traductor.** En 2 de las 4 primeras
+veces (perfiles sin el paquete), `Translator.create()` se rechazó con `NotSupportedError: Unable to create
+translator for the given source and target language.`, sin ningún aviso de progreso; en la que se midió,
+a los 2,3 s, y 0,3 s después Chrome ya daba el paquete por disponible. En las otras 2, la petición siguió
+adelante con sus avisos de progreso. No sé de qué depende. Con el primer código, el panel decía «No se ha
+podido preparar la traducción» y no traducía hasta el siguiente «Iniciar».
+
+Arreglo: tras un rechazo, el adaptador pregunta cada 250 ms si el paquete ya está (durante 3 s, o 2 minutos
+si Chrome dice que lo sigue descargando) y entonces lo pide otra vez. Comprobado en Chrome forzando ese
+mismo rechazo 7 s después del clic: el segundo intento deja listo el traductor y las líneas escritas
+mientras tanto se traducen (en la pasada del fallo inicial, las 13 líneas escritas antes se tradujeron
+todas al quedar listo).
+
+Sin comprobar todavía:
+
+- Una descarga lenta por el camino del rechazo: el panel diría «Preparando la traducción…» sin porcentaje
+  (BL-80).
+- Sin conexión, los avisos de fallo con reintento (tarea 2.2) y otros idiomas de destino (tarea 2.3).
+- En un Chrome con ventana: lo prueba el usuario.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

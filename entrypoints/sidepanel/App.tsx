@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { holdCaptureLock, watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
 import { startTabCapture } from '@/src/audio/tab-capture';
@@ -24,6 +24,11 @@ import { createStartSequence } from '@/src/panel/start-sequence';
 import { targetTabText, trackTargetTab, type TargetTab, type TargetTabTracker } from '@/src/panel/target-tab';
 import { hasText } from '@/src/panel/transcript';
 import { readModelSize } from '@/src/settings/model-size';
+import { createChromeTranslationEngine } from '@/src/translation/chrome/adapter';
+import { finalLines, lineKey } from '@/src/translation/lines';
+import { createTranslationQueue } from '@/src/translation/queue';
+import { isPreparing, translationOff, translationStatusText, withProgress } from '@/src/translation/status';
+import { DEFAULT_TARGET_LANGUAGE } from '@/src/translation/types';
 
 // La descarga es la misma que usa la página de ajustes (design.md, D4): si una página ya está
 // descargando un tamaño, la otra se suma a esa descarga en vez de empezar otra.
@@ -51,6 +56,9 @@ function atEnd(box: HTMLElement): boolean {
 // Registro de diagnóstico (design.md, D13): lo único que escribe en la consola. Anota qué pasa entre
 // «Iniciar» y el fin con tipos de evento, recuentos y duraciones; del texto solo cuenta cuánto llega.
 const diagnostics = createDiagnosticLog();
+
+// El traductor (design.md de `traduccion-en-vivo`, D1): el de Chrome, que traduce en este ordenador.
+const translator = createChromeTranslationEngine();
 
 // Medición de comprobación (design.md, D11): solo existe en la versión de desarrollo. Una medición
 // automática la lee de `translatorWordLog`; a mano se copia con el botón «Copiar medición».
@@ -155,6 +163,35 @@ export default function App() {
     wordLog?.observe(state.transcript, Date.now());
   }, [state.transcript]);
 
+  // La traducción (design.md de `traduccion-en-vivo`, D4 a D6) va aparte de la captura: su estado, la
+  // cola que decide qué se traduce y la traducción de cada línea, por el nombre de la línea.
+  const [translation, setTranslation] = useState(translationOff);
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [translationQueue] = useState(() =>
+    createTranslationQueue({
+      onTranslated: (key, text) => setTranslations((all) => ({ ...all, [key]: text })),
+      onCleared: () => setTranslations({}),
+    }),
+  );
+
+  useEffect(() => {
+    // Cada línea que se cierra entra en la cola; si el traductor aún no está listo, espera en ella.
+    translationQueue.setFinalLines(finalLines(state.transcript));
+  }, [translationQueue, state.transcript]);
+
+  /** Prepara el traductor. Tiene que ser lo primero que haga el clic (D2). */
+  function prepareTranslation() {
+    // Una preparación en marcha o ya terminada vale para esta captura.
+    if (isPreparing(translation) || translation.status === 'ready') return;
+    setTranslation({ status: 'preparing' });
+    void translator
+      .prepare(DEFAULT_TARGET_LANGUAGE, (fraction) => setTranslation((current) => withProgress(current, fraction)))
+      .then((result) => {
+        if (result.status === 'ready') translationQueue.setTranslator((text) => translator.translate(text));
+        setTranslation(result);
+      });
+  }
+
   // Cada vez que el panel se repinta: llega texto, o un aviso de la cabecera aparece o desaparece y
   // cambia el alto de la zona del texto. Si la vista seguía al texto, sigue al final.
   useLayoutEffect(() => {
@@ -204,8 +241,13 @@ export default function App() {
   function onMainButton() {
     if (button.action === 'stop') void sequence.stop();
     else if (button.action === 'cancel-download') sequence.cancelDownload();
-    else if (targetTab) void sequence.start(targetTab);
+    else if (targetTab) {
+      prepareTranslation();
+      void sequence.start(targetTab);
+    }
   }
+
+  const translationText = translationStatusText(translation);
 
   return (
     <main className="panel">
@@ -249,6 +291,11 @@ export default function App() {
             Ya hay una transcripción en marcha en otra ventana. Para empezar aquí, detenla primero.
           </p>
         )}
+        {translationText && (
+          <p className="translation-status" role="status">
+            {translationText}
+          </p>
+        )}
         <p className="notice">Solo se transcriben llamadas en inglés.</p>
         {wordLog && (
           <p>
@@ -287,9 +334,19 @@ export default function App() {
           {!hasText(transcript) && <p className="placeholder">Aquí aparecerá el texto de la llamada.</p>}
           {transcript.captures.map((capture, index) => (
             <div className="capture" key={index}>
-              {capture.map((fragment) => (
-                <p key={fragment.id}>{fragment.text}</p>
-              ))}
+              {capture.map((fragment) => {
+                const translated = translations[lineKey(index, fragment.id)];
+                return (
+                  <Fragment key={fragment.id}>
+                    <p className={translated === undefined ? undefined : 'translated'}>{fragment.text}</p>
+                    {translated !== undefined && (
+                      <p className="translation" lang={DEFAULT_TARGET_LANGUAGE}>
+                        {translated}
+                      </p>
+                    )}
+                  </Fragment>
+                );
+              })}
             </div>
           ))}
           {transcript.provisional.map((fragment) => (

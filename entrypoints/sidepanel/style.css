@@ -175,6 +175,19 @@ body {
   margin: 0 0 8px;
 }
 
+/* La traducción va pegada debajo de su línea, en otro color, para que se lean como una pareja. */
+.transcript p.translated {
+  margin-bottom: 2px;
+}
+
+.translation {
+  color: var(--accent);
+}
+
+.translation-status {
+  color: var(--muted);
+}
+
 /* El texto de una captura nueva va debajo del anterior, separado por una línea. */
 .capture + .capture:not(:empty) {
   margin-top: 12px;

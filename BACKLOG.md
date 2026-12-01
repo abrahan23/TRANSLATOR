@@ -1050,3 +1050,61 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
     poder repetirse desde una copia del repositorio.
   - **C. Dejarlos como están.** Sin trabajo ahora; la próxima vez habrá que reescribirlos.
 - **Cuándo retomarla:** antes de cerrar el change (tarea 5.5).
+
+## Alternativas no elegidas en el diseño de `traduccion-en-vivo`
+
+Opciones valoradas en su `design.md` (2026-11-30) que no se construyen tal cual en ese change.
+
+### BL-76 — Traducir solo cuando la línea se cierra
+
+- **Estado:** No elegida como única regla. Es la idea inicial del usuario (2026-11-20) y sigue dentro del
+  diseño: la traducción que queda es la del cierre. Lo que no se elige es no traducir nada antes.
+- **Qué es:** esperar a que la línea pase de provisional a definitiva y traducirla entonces, una sola vez.
+- **A favor:** la traducción no se reescribe mientras se lee, y es lo más sencillo.
+- **En contra:** con lo medido el 2026-11-20 (`docs/medicion.md`), solo el 42 % de las palabras tendría
+  traducción en 2 s; la mediana es 2,4 s y una línea puede estar abierta hasta 9,5 s.
+- **Cuándo retomarla:** si la traducción provisional molesta al leer. Hasta la tarea 2.1 es lo único
+  construido.
+
+### BL-77 — Traducir la línea abierta solo cuando lleva un rato abierta
+
+- **Estado:** Aplazada. Queda preparada como un ajuste del código (`PROVISIONAL_AFTER_MS`, D3), con valor
+  inicial 0: la línea abierta se traduce desde el primer cambio.
+- **Qué es:** esperar un tiempo (2 s, por ejemplo) antes de traducir una línea que sigue abierta.
+- **A favor:** menos reescritura: 50 de las 89 líneas medidas se cierran antes de 2 s y solo tendrían su
+  traducción definitiva.
+- **En contra:** las líneas de más de 2 s llevan el 80 % de las palabras, y sus primeras palabras pasarían
+  del objetivo de 2 s.
+- **Cuándo retomarla:** cuando el usuario pruebe la traducción en vivo (tarea 2.1) o con el dato de la
+  tarea 3.1.
+
+### BL-78 — Otras formas de enseñar la traducción
+
+- **Estado:** No elegidas (D5): la traducción va debajo de cada línea.
+- **Qué es:** dos columnas (original y traducción), enseñar solo la traducción, o poder ocultar el original.
+- **A favor:** dos columnas dejan leer cada idioma de corrido; solo la traducción ocupa la mitad.
+- **En contra:** el panel mide 360 px de ancho; sin el original no se puede comprobar una traducción dudosa.
+- **Cuándo retomarla:** si al usar el panel el texto doble resulta demasiado largo. Poder ocultar el
+  original sería un ajuste pequeño.
+
+### BL-79 — Dar contexto al traductor para los trozos de frase
+
+- **Estado:** Pendiente, sin medir.
+- **Qué es:** una línea es un tramo entre pausas, no una frase. Traducir cada línea junto con la anterior,
+  o juntar líneas hasta el punto, podría mejorar la traducción de las frases partidas.
+- **A favor:** es de esperar que un traductor acierte más con frases completas que con trozos. Aquí no está
+  medido.
+- **En contra:** más retardo si se espera al punto; más reescritura si se retraduce la línea anterior.
+- **Cuándo retomarla:** si al probarla las frases partidas se entienden mal.
+
+### BL-80 — La primera vez, Chrome a veces rechaza la petición del traductor
+
+- **Estado:** Resuelto en el adaptador (2026-11-30), con un resto pendiente.
+- **Qué pasa:** en 2 de 4 primeras veces, `Translator.create()` se rechazó (`NotSupportedError`) mientras
+  Chrome instalaba el paquete que esa misma petición había hecho descargar; un momento después ya lo daba
+  por disponible. Detalle en `docs/medicion.md`. No sé de qué depende.
+- **Qué se ha hecho:** tras un rechazo, el adaptador espera a que el paquete esté y lo pide otra vez.
+- **Qué queda:** por ese camino Chrome no avisa del progreso, así que el panel dice «Preparando la
+  traducción…» sin porcentaje. Con una conexión lenta está sin comprobar: la espera es de 2 minutos como
+  mucho mientras Chrome diga que sigue descargando.
+- **Cuándo retomarla:** en la tarea 2.2 (fallos y avisos), o si alguien lo ve con una conexión lenta.
