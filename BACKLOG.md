@@ -932,8 +932,12 @@ Opciones valoradas el 2026-11-19. Solo Opus-MT se llegó a medir.
   resuelta, que es de Cloudflare. Mientras dura, quien no tenga el modelo guardado no puede empezar: el panel
   lo dice a los 30 s y ofrece «Reintentar». Quien ya lo tiene no lo nota.
 - **Después:** el domingo 2026-11-29 a las 19:25 contestaba con normalidad.
-- **Sin comprobar:** si es el servidor, el operador de esta red u otra cosa. Las dos veces fue en fin de
-  semana por la tarde; puede ser casualidad.
+- **Tercera vez** (miércoles 2026-12-02, hacia las 19:50): en un perfil nuevo, «Descargar ahora» con Tiny
+  acabó en «Descarga no completada… no hay conexión con el servidor de descarga». Desde el terminal, la
+  dirección de Cloudflare contesta, pero con un certificado que no es el del servidor (`curl` lo rechaza:
+  «self signed certificate»). Otros sitios respondían con normalidad. Ya no es solo en fin de semana.
+- **Sin comprobar:** si es el servidor, el operador de esta red u otra cosa. El certificado ajeno apunta a
+  algo de por medio en esta red, pero no está comprobado.
 - **Opciones:**
   - **A. Dejarlo.** Sin trabajo. Se reintenta más tarde.
   - **B. Llevar Tiny dentro de la extensión** (BL-42): el tamaño por defecto deja de depender del servidor.
@@ -1146,3 +1150,24 @@ Opciones valoradas en su `design.md` (2026-11-30) que no se construyen tal cual 
   de idioma descarten lo pendiente, para que cada captura quede como se hizo; o un botón «Traducir lo
   anterior». Recomendación: dejarlo hasta que alguien lo use y opine.
 
+
+### BL-83 — Con un segundo idioma, Chrome no informa del progreso de la descarga
+
+- **Estado:** Pendiente de decidir (2026-12-02). Visto en las tareas 2.3 y 3.2, y aclarado con una sonda.
+- **Qué pasa:** la primera vez que se prepara un idioma en un Chrome sin ningún paquete, Chrome va
+  avisando del progreso y la extensión lo enseña («Descargando: 0 % … 99 %», en el panel y en los
+  ajustes). Con un segundo idioma (francés o alemán, con el de español ya puesto) Chrome solo avisa al
+  terminar, del 0 % y del 100 % en el mismo instante. Los ajustes pasan de «Preparando…» a «Preparado»
+  sin porcentaje. Aquí tardó 5 s las tres veces.
+- **Qué no es:** no es el rechazo de BL-80. En la sonda, la petición se resolvió a la primera.
+- **A qué afecta:** al escenario «Preparar antes de la llamada», que pide el progreso a la vista. Se
+  cumple con el primer idioma; con los siguientes, lo único que se ve es «Preparando…». Con una conexión
+  lenta, además, a los 30 s saltaría el aviso de que no se ha podido preparar, aunque la descarga siga
+  (el mismo resto que deja BL-80). Sin comprobar con una conexión lenta.
+- **Opciones:**
+  - **A. Dejarlo.** Sin trabajo. En esta conexión son 5 s de «Preparando…».
+  - **B. Decir «Descargando…» sin porcentaje** cuando Chrome dice que está descargando y no da cifras. Poco
+    trabajo; el texto es más claro, pero sigue sin haber cifra.
+  - **C. No avisar a los 30 s mientras Chrome diga que sigue descargando.** Quita la falsa alarma con una
+    conexión lenta, aquí y en BL-80. Hay que decidir hasta cuándo se espera.
+- **Recomendación:** A ahora; B y C juntas si alguien lo ve con una conexión lenta.

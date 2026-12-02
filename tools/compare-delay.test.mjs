@@ -120,4 +120,61 @@ describe('comparación con la referencia', () => {
     expect(report).toMatch(/Desde que termina la palabra \(el requisito\)\s+0,80\s+1,50\s+1,50\s+100,0 %/);
     expect(report).toContain('≤ 1,5 s');
   });
+
+  it('una medición sin traducción no da su retardo', () => {
+    const result = compareDelay(reference, measurement, STARTED_AT_MS);
+    expect(result).not.toHaveProperty('translation');
+    expect(formatReport(result)).not.toContain('traducción');
+  });
+});
+
+describe('retardo de la traducción', () => {
+  const reference = [
+    ref('Hello', 0.0, 0.4),
+    ref('world', 0.5, 0.9),
+    ref('this', 1.0, 1.2),
+    ref('is', 1.3, 1.4),
+    ref('fine', 1.5, 1.9),
+  ];
+  /** Una palabra escrita a los `at` segundos y con una traducción que la incluye a los `translatedAt`. */
+  const translated = (text, at, translatedAt) => ({
+    ...written(text, at),
+    translatedAtMs: STARTED_AT_MS + translatedAt * 1000,
+  });
+  // «this» se pierde; «is» tiene la traducción tarde y «fine» no llega a tenerla.
+  const measurement = {
+    words: [
+      translated('hello', 0.9, 1.0),
+      translated('world', 1.3, 1.5),
+      translated('is', 2.9, 3.5),
+      written('fine', 3.0),
+    ],
+    updates: [],
+  };
+
+  it('cuenta desde que la palabra termina de decirse hasta que una traducción la incluye', () => {
+    expect(compareDelay(reference, measurement, STARTED_AT_MS).translation).toEqual({
+      untranslated: 1,
+      // Retardos: 0,6 · 0,6 · 2,1. Dentro de 2 s, 2 de las 4 palabras reconocidas.
+      fromEnd: { median: 0.6, p90: 2.1, max: 2.1, withinLimitPct: 50 },
+      // 0,1 · 0,2 · 0,6
+      afterWritten: { median: 0.2, p90: 0.6, max: 0.6, withinLimitPct: 100 },
+    });
+  });
+
+  it('2 segundos justos están dentro', () => {
+    const exact = { words: [translated('hello', 0.9, 2.4)], updates: [] };
+    expect(compareDelay(reference, exact, STARTED_AT_MS).translation?.fromEnd?.withinLimitPct).toBe(100);
+    const late = { words: [translated('hello', 0.9, 2.5)], updates: [] };
+    expect(compareDelay(reference, late, STARTED_AT_MS).translation?.fromEnd?.withinLimitPct).toBe(0);
+  });
+
+  it('el informe en texto lo da aparte, con su límite', () => {
+    const report = formatReport(compareDelay(reference, measurement, STARTED_AT_MS));
+    expect(report).toContain('≤ 2,0 s');
+    const [, block] = report.split('Retardo de la traducción');
+    expect(block).toMatch(/^[^\n]+\nDesde que termina la palabra \(el requisito\)\s+0,60\s+2,10\s+2,10\s+50,0 %\n/);
+    expect(report).toMatch(/desde que la palabra está escrita\s+0,20\s+0,60\s+0,60\n/);
+    expect(report).toContain('Palabras reconocidas sin traducción: 1');
+  });
 });

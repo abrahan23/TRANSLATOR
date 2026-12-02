@@ -21,7 +21,9 @@ Versión mínima, para comprobar que la pieza principal funciona de punta a punt
   inicial), francés, alemán, italiano, portugués o «Sin traducción». Solo el español y el francés
   están probados. Si la traducción no se puede preparar o se detiene, el panel lo avisa y ofrece
   «Reintentar la traducción»; la transcripción sigue.
-- Falta medir el retardo de la traducción y el repaso final de este paso (tareas 3.1 a 3.3).
+- La traducción va pegada al texto: en la medición del 2026-12-02, con Tiny, el 97 % de las palabras
+  tiene una traducción a la vista como mucho 2 segundos después de decirse (ver
+  [Medir el retardo](#medir-el-retardo)).
 - Todavía no hay contexto técnico ni captura del micrófono.
 - Los avisos están en español: los de la pestaña (página del navegador, pestaña cerrada, extensión
   sin activar en ella) y los del modelo (descarga que no se completa, con «Reintentar»; modelo
@@ -194,10 +196,16 @@ grabada en inglés (ver [Créditos](#créditos)). Resultados: [docs/medicion.md]
 última medición (2026-11-30, MacBook Air M1), con Tiny aparece dentro de ese plazo el 95 % de las
 palabras; con Small, el 96 %; con Medium, el 77 %.
 
+Para la traducción el objetivo es de 2 segundos: que cada palabra tenga a la vista una traducción que
+ya la incluya, provisional o definitiva. La misma medición lo da si se hace con la traducción
+activada. En la del 2026-12-02, con Tiny y traducción al español, lo cumple el 97 % de las palabras
+reconocidas.
+
 1. `npm run prepare:reference` baja la reunión y sus anotaciones (unos 64 MB, una sola vez) y genera
    el tramo de audio y la lista de palabras en `tools/reference-audio/`, que no está en git.
 2. `npm run build:dev` compila la versión de desarrollo en `.output/chrome-mv3-dev/`. Cárgala en
-   Chrome como la normal. Es la única que anota a qué hora aparece cada palabra.
+   Chrome como la normal. Es la única que anota a qué hora aparece cada palabra y a qué hora tiene
+   una traducción a la vista.
 3. `npm run serve:reference` abre la página del audio en `http://127.0.0.1:4173/`. La propia página
    dice qué pulsar; al acabar se copian la medición (en el panel) y la hora de inicio (en la página).
 4. Guarda la medición en un fichero y compárala:
@@ -218,7 +226,7 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado), estimación del retardo, con el aviso de que el ordenador no da abasto, y registro de diagnóstico (lo único que escribe en la consola; nunca texto). |
 | `src/translation/` | Traducción: interfaz propia del traductor, adaptador del traductor integrado de Chrome, cola que traduce de una en una (primero las líneas cerradas, en orden; de la línea abierta, solo su último texto; un fallo se reintenta una vez y, si sigue, la cola se para sin perder líneas), quién prepara el traductor y lo reintenta, y lo que el panel dice mientras el traductor se prepara. |
 | `src/settings/` | Tamaño de modelo e idioma de destino elegidos (se guardan en este ordenador; Tiny y español mientras no se elija otra cosa) y lo que muestra la página de ajustes en cada momento. |
-| `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
+| `src/dev/` | Lista de palabras con su hora de aparición y la de su traducción. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |
 | `docs/` | Resultados de las comprobaciones y mediciones ([medicion.md](docs/medicion.md)) y lista de escenarios recorridos a mano en Chrome ([qa-manual.md](docs/qa-manual.md)). |
 | `public/capture-worklet.js` | Procesador de audio que agrupa la captura en bloques. |
@@ -242,7 +250,7 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `npm run prepare:reference` | Baja y prepara el audio de referencia de la medición. |
 | `npm run prepare:warm-up` | Vuelve a recortar la frase de calentamiento del audio de referencia. Solo hace falta si se quiere cambiar: el recorte ya está en el repositorio. |
 | `npm run serve:reference` | Sirve en este ordenador la página que reproduce ese audio. |
-| `npm run compare:delay` | Compara una medición con el audio de referencia y da el retardo. |
+| `npm run compare:delay` | Compara una medición con el audio de referencia y da el retardo del texto y el de la traducción. |
 
 ## Créditos
 

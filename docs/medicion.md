@@ -1187,6 +1187,102 @@ mediana 13 ms y máximo 45 ms; 221 llamadas al traductor, máximo 67 ms), y el d
 7 de 7. Los recorridos de la conexión cortada y del idioma se hicieron con la versión de desarrollo, que
 solo se diferencia en el botón «Copiar medición».
 
+## Traducción — el retardo (change `traduccion-en-vivo`, tarea 3.1)
+
+Fecha: 2026-12-02. Chrome 158.0.8127.37 sin ventana y la versión de desarrollo de la extensión
+(`npm run build:dev`), con Tiny y el paquete inglés → español ya descargado. Se sigue lo mismo que en la
+5.2: la página del audio de referencia, clic en el icono, «Iniciar», «Reproducir» y, al acabar los 5
+minutos, «Detener». Tres pasadas seguidas, sin nada más en marcha: dos con traducción al español y una con
+«Sin traducción», para comparar.
+
+**El objetivo de la spec se cumple:** con Tiny, al menos el 90 % de las palabras reconocidas tiene a la
+vista una traducción que ya las incluye, 2 segundos como mucho después de decirse.
+
+| Pasada | Traducción a la vista en 2 s | Mediana | Percentil 90 | De la palabra escrita a su traducción | Texto original dentro de 1,5 s | Líneas con traducción |
+|---|---|---|---|---|---|---|
+| Español, 1 | **97,4 %** | 0,62 s | 1,04 s | mediana 0,02 s; máximo 0,13 s | 95,9 % (mediana 0,60 s) | 87 de 87 |
+| Español, 2 | **97,1 %** | 0,62 s | 1,13 s | mediana 0,02 s; máximo 0,07 s | 95,0 % (mediana 0,61 s) | 87 de 87 |
+| Sin traducción | — | — | — | — | 94,6 % (mediana 0,62 s) | Ninguna, de 90 líneas |
+
+Procesador y memoria, en las mismas pasadas:
+
+| Pasada | Procesos de la extensión | Servicio de traducción de Chrome | Todos los procesos de ese Chrome |
+|---|---|---|---|
+| Español, 1 | 0,7 núcleos; 301 MB de media, 503 MB como máximo | Menos del 0,5 % de un núcleo en las 60 lecturas; 85 MB de media, 117 MB como máximo | 0,8 núcleos |
+| Español, 2 | 0,7 núcleos; 320 MB de media, 478 MB como máximo | Menos del 0,5 % en las 60 lecturas; 112 MB de media, 116 MB como máximo | 0,8 núcleos |
+| Sin traducción | 0,8 núcleos; 316 MB de media, 469 MB como máximo | No existe | 0,8 núcleos |
+
+Cómo se mide:
+
+- La versión de desarrollo anota, palabra a palabra, la primera vez que hubo a la vista una traducción
+  —provisional o definitiva— de un texto que ya tenía esa palabra. `npm run compare:delay` le resta la hora
+  a la que la palabra terminó de decirse. Una palabra que el motor corrige después conserva su primera
+  hora, igual que se hace con el texto original.
+- El porcentaje es sobre las palabras reconocidas: 800 de las 898 del audio, en las dos pasadas. El 10,9 %
+  restante no llega a escribirse, como en la 5.2. Ninguna palabra reconocida se quedó sin traducción.
+- Las horas anotadas se contrastaron con los cambios vistos desde fuera en las traducciones del panel. En
+  la pasada 2, de 383 horas distintas, 382 van justo después de un cambio en pantalla (mediana 0 ms,
+  percentil 90 de 1 ms). La otra no tiene cambio porque no lo hubo: la línea creció y su traducción era la
+  que ya estaba a la vista. En la pasada 1, 397 horas con la misma mediana y el mismo percentil 90.
+
+Matices:
+
+- **La traducción va pegada al texto:** llega 0,02 s después de la palabra, de mediana, y 0,13 s como
+  mucho. El retardo de la traducción es, en la práctica, el del texto original.
+- **Hay más palabras a tiempo en la traducción que en el texto** (97 % frente a 95 %) porque los plazos
+  son distintos: 2 s y 1,5 s.
+- **La traducción no retrasa el texto original:** dentro de 1,5 s, el 95,9 % y el 95,0 % con traducción,
+  y el 94,6 % sin ella. En la 5.2, entre el 94,9 y el 95,5 %.
+- **Tampoco se nota en el procesador:** 0,8 núcleos en total, con traducción y sin ella. Lo que añade es
+  memoria: el servicio de traducción de Chrome, un proceso aparte que solo existe con la traducción
+  activada, ocupa unos 115 MB.
+- **El máximo no se da** (18,8 a 18,9 s en las tres pasadas): es el emparejado de dos palabras a los lados del
+  silencio de 18 s, como en la 5.2.
+- De «Iniciar» a «Transcribiendo» con la traducción lista: 0,4 s; el panel dice «Preparando la
+  traducción…» un instante. No salió el aviso de que el ordenador no da abasto. El detalle «Diagnóstico»
+  dio un retardo habitual de 0,1 s y un peor de 0,7 s, con traducción y sin ella.
+- Procesador y memoria son lo que da `ps` cada 5 s, en media de 60 lecturas. Es orientativo: la memoria de
+  cada proceso incluye la que comparte con los demás.
+- El margen del reloj de la página fue de 18 y 19 ms.
+- Las mediciones no están en el repositorio: contienen el texto transcrito del audio de referencia.
+
+Sin medir: la traducción con Small y Medium, con otro idioma de destino, con otros programas en marcha y
+en un ordenador más lento.
+
+## Traducción — recorrido final (change `traduccion-en-vivo`, tarea 3.2)
+
+Fecha: 2026-12-02. Chrome 158.0.8127.37 sin ventana y la extensión compilada para producción. El perfil
+de partida tiene Tiny guardado y ningún paquete de idioma. Qué escenario cubre cada pasada está en
+`docs/qa-manual.md`, sección «Traducción en vivo».
+
+| Pasada | Resultado | Medidas |
+|---|---|---|
+| Traducción (perfil sin el paquete) | 24 de 24 | «Transcribiendo» a los 0,4 s; «Descargando la traducción: 3 % … 97 %»; primera traducción a los 4,8 s de «Iniciar»; 15 traducciones de 15 iguales a la de su línea |
+| Línea abierta | 20 de 20 | 21 líneas y 92 versiones provisionales a la vista. De un texto nuevo a su traducción: mediana 16 ms, máximo 45 ms. Del cierre a la definitiva: mediana 13 ms, máximo 47 ms |
+| Red | 23 de 23 (a la tercera; las dos primeras fallaron por la prueba) | 72 s de captura con traducción: 38 peticiones desde «Iniciar», todas a ficheros de la extensión; con la captura en marcha, ninguna. Con el proceso de red en pausa 25 s: de 15 a 22 líneas traducidas. Empezada sin conexión: «Transcribiendo» a los 0,4 s y 21 peticiones, todas propias; 29 traducciones de 29 iguales a la de su línea |
+| Idioma | 26 de 26 | Español 5 de 5, francés 4 de 4; «Preparar ahora» con francés, 5,1 s sin porcentaje; «Sin traducción», 4 líneas y `translatedLines=0`; el portugués se recuerda tras reiniciar Chrome |
+| Fallos (perfil sin el paquete) | 22 de 22 | Aviso a los 30,0 s de «Iniciar» con la conexión cortada; reintento con conexión, primera traducción a los 7,1 s; fallo forzado, aviso a los 0,5 s tras 2 intentos; reanudación en 0,1 s; 19 líneas de 19 al final |
+| Preparar (perfil sin el paquete) | 8 de 8 | «Preparar ahora» con español: «Descargando: 0 % … 99 %» y «Preparado» a los 5,1 s; en la captura siguiente, primera traducción a los 1,4 s de «Iniciar», sin descargar nada |
+
+Matices:
+
+- **Las dos pasadas fallidas de la red fueron de la prueba.** En la primera, el guion buscaba el registro
+  de diagnóstico con otro nombre y se quedó esperando a un worker que ya no existía. En la segunda, su
+  petición de prueba «con conexión» fallaba siempre: la página del panel está aislada de otros orígenes y
+  no puede leer una respuesta que no lo permita. Lo que mira de la extensión salió bien las tres veces.
+- **«Sin conexión»** es aquí dos cosas: el modo sin conexión de las herramientas de Chrome, puesto en el
+  panel, el service worker y los workers; y el proceso de red de ese Chrome en pausa. Ninguna es el Wi-Fi
+  apagado.
+- **El porcentaje de «Preparar ahora» depende de Chrome.** Con el primer idioma lo va dando; con un
+  segundo idioma solo avisa al terminar. Una sonda con el alemán lo confirma: la petición se resuelve a
+  la primera a los 5,1 s, con el 0 % y el 100 % en el mismo instante (BL-83). La nota de la tarea 2.3 lo
+  atribuía a BL-80, sin comprobar; no era eso.
+- **No se partió de un perfil vacío.** El servidor de los modelos de voz no contestaba (BL-69), y el
+  intento de descargar Tiny en un perfil nuevo acabó en «Descarga no completada». Se usó un perfil de la
+  tarea 4.2 que ya tenía Tiny y nunca había tenido un paquete de idioma.
+- Descargas de estas pasadas, todas en perfiles de prueba: el paquete de español tres veces, el de francés
+  una y el de alemán una.
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

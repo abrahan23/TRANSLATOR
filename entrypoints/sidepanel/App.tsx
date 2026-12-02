@@ -200,10 +200,12 @@ export default function App() {
       onTranslated(key, text) {
         const lang = translatingTo.current;
         diagnostics.translation({ type: 'line' });
+        wordLog?.translated(key);
         setTranslations((all) => ({ ...all, [key]: { text, provisional: false, lang } }));
       },
       onProvisional(key, text) {
         const lang = translatingTo.current;
+        wordLog?.translated(key);
         setTranslations((all) => ({ ...all, [key]: { text, provisional: true, lang } }));
       },
       onCleared: () => setTranslations({}),
@@ -221,6 +223,11 @@ export default function App() {
     });
     return { translationQueue: queue, translationControl: control };
   });
+
+  useEffect(() => {
+    // La medición anota cuándo queda pintada cada traducción (D8).
+    wordLog?.translationsShown(Date.now());
+  }, [translations]);
 
   useEffect(() => {
     // Cada línea que se cierra entra en la cola; si el traductor aún no está listo, espera en ella. De

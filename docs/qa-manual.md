@@ -8,6 +8,9 @@ recorrieron todos otra vez con la extensión terminada y cargada desde cero (tar
 en la primera tabla, «Recorrido completo con la extensión terminada». Lo que no se ha podido recorrer está
 dicho, y al final hay una lista de lo pendiente.
 
+Los 21 escenarios de la spec `traduccion-en-vivo` (change del mismo nombre) están aparte, en la sección
+«Traducción en vivo», recorridos el 2026-12-02.
+
 ## Cómo se ha recorrido
 
 - **Equipo:** MacBook Air M1 (16 GB), macOS 26.6.2, Chrome 157.0.8103.79 y 157.0.8103.80. Fechas: 2026-11-22
@@ -454,6 +457,42 @@ con Tiny, con los mismos resultados. Las medidas están en `docs/medicion.md` (4
 Matiz: el título de la pestaña de la llamada sí queda guardado, en `storage.session` (hasta cerrar Chrome)
 y en el historial de Chrome, que no es de la extensión.
 
+## Traducción en vivo
+
+Tarea 3.2 del change `traduccion-en-vivo`. Recorrido el 2026-12-02 con Chrome 158.0.8127.37 sin ventana y
+la extensión compilada ese mismo día para producción (`npm run build`). Se parte de un perfil que tiene el
+modelo Tiny guardado y ningún paquete de idioma: el servidor de los modelos no contestaba esa tarde
+(BL-69), así que no se pudo empezar de un perfil vacío. La voz es el audio de referencia. Seis pasadas con
+123 comprobaciones, todas cumplidas. La de la red se repitió dos veces después de corregir la prueba, no
+la extensión. Las medidas están en `docs/medicion.md`.
+
+| Escenario | Resultado el 2026-12-02 | Pasada | Detalle |
+|---|---|---|---|
+| Línea terminada | Cumple | Línea abierta | En 21 líneas, la traducción definitiva queda bajo su línea 13 ms después de cerrarse (mediana; máximo 47 ms; la spec da 0,5 s) y ya no cambia |
+| Varias líneas seguidas | Cumple | Traducción | 15 líneas: cada traducción justo debajo de la suya, y las 15 iguales a la de su línea traducida aparte |
+| Intervención larga | Cumple | Línea abierta | Las 21 líneas tuvieron traducción provisional mientras estaban abiertas; la más larga, 12 versiones. Cada versión aparece 16 ms después de su texto (mediana; máximo 45 ms), y nunca una más antigua después de otra más reciente |
+| La línea se cierra | Cumple | Línea abierta | En las 21 líneas la definitiva sustituye a la provisional, y después no vuelve a aparecer ninguna provisional |
+| Medición con el audio de referencia | Cumple | Tarea 3.1, con la versión de desarrollo | El 97,4 % y el 97,1 % de las palabras reconocidas tiene una traducción a la vista en 2 s, en dos pasadas. El objetivo es el 90 % |
+| Traductor todavía no listo | Cumple | Traducción | Perfil sin el paquete: «Transcribiendo» a los 0,4 s y el texto original aparece mientras el panel dice «Preparando la traducción…» y «Descargando la traducción: N %» |
+| Líneas escritas antes de que el traductor esté listo | Cumple | Fallos | Las 12 líneas escritas sin traductor reciben su traducción cuando lo hay, en orden; 15 de 15 traducciones coinciden con la de su línea |
+| La traducción falla durante la captura | Cumple | Fallos | Con el traductor fallando a propósito: dos intentos y, a los 0,5 s, «La traducción se ha detenido. El texto original sigue apareciendo.» con «Reintentar la traducción». No insiste y la captura sigue. El reintento traduce lo pendiente en 0,1 s; al final, 19 líneas de 19 |
+| Primera vez con un idioma | Cumple | Traducción | «Descargando la traducción: 3 % … 97 %» en el panel, y la primera traducción a los 4,8 s de «Iniciar» |
+| Preparar antes de la llamada | Cumple con el primer idioma. Con un segundo idioma, sin porcentaje | Preparar, Idioma | Español en un perfil sin paquetes: «Sin preparar», «Preparando…», «Descargando: 0 % … 99 %» y «Preparado» a los 5,1 s; la captura siguiente traduce desde la primera línea sin descargar nada. Francés, con el de español ya puesto: de «Preparando…» a «Preparado» en 5,1 s, sin porcentaje, porque Chrome no informa del progreso de un segundo idioma (BL-83) |
+| Sin conexión y sin el paquete | Cumple con una aproximación | Fallos | La conexión se corta a los 0,5 s de «Iniciar» (el proceso de red de ese Chrome, en pausa): la captura sigue escribiendo y, a los 30,0 s, el panel dice «No se ha podido preparar la traducción. La primera vez hace falta conexión…» con «Reintentar la traducción». Con conexión, el reintento descarga el paquete y traduce a los 7,1 s. Un inicio de verdad sin conexión está sin recorrer (BL-81) |
+| Sin conexión con el paquete descargado | Cumple | Red | Con el modo sin conexión de Chrome puesto antes de «Iniciar»: «Transcribiendo» a los 0,4 s, ningún aviso de la traducción y las líneas nuevas salen traducidas. Además, con el proceso de red de ese Chrome en pausa 25 s a mitad de otra captura, se cierran y se traducen 7 líneas más |
+| Sin haber elegido nada | Cumple | Idioma | Nada guardado y el español marcado: la captura sale en español (5 traducciones de 5, con `lang="es"`) |
+| Otro idioma | Cumple | Idioma | Con francés elegido, 4 traducciones de 4 coinciden con las de su línea traducida aparte al francés, con `lang="fr"`. La elección sigue ahí después de cerrar y abrir Chrome (visto con el portugués) |
+| Sin traducción | Cumple | Idioma | Solo texto original (4 líneas), sin aviso; el panel no pide ningún traductor y el registro cuenta `translatedLines=0`. Al volver a español, esas 4 líneas se tradujeron también (BL-82) |
+| Cambio durante una captura | Cumple | Idioma | Las seis opciones quedan bloqueadas, con «Hay una transcripción en marcha. Para cambiar el idioma, detenla primero.»; un clic sobre otro idioma no cambia nada |
+| Tráfico de red con la traducción activada | Cumple | Red | Con el registro de red puesto en el panel, el service worker, el worker del motor, sus ocho hilos y el procesador de audio, desde que nacen. En 72 s de captura con traducción: 38 peticiones desde «Iniciar», todas a ficheros de la propia extensión, y ninguna de ningún tipo con la captura en marcha |
+| Registro de diagnóstico | Cumple | Red, Idioma, Fallos | En las tres pasadas, solo tipos de evento, palabras de la lista y números. En la de la red se buscó además cada palabra de 5 letras o más del texto y de las traducciones: ninguna está en el registro |
+| Detener con una línea abierta | Cumple | Traducción, Línea abierta | «Detener» con una línea abierta y su provisional a la vista: la línea se cierra con su traducción definitiva y no queda nada provisional |
+| Limpiar | Cumple | Traducción | Desaparecen el texto y sus traducciones; una captura nueva vuelve a traducirse, y cada traducción es la de su línea nueva |
+| Captura nueva | Cumple | Traducción | El texto de la captura anterior conserva sus traducciones y el nuevo aparece debajo, traducido sin volver a preparar nada |
+
+Las pasadas: Traducción (24 comprobaciones), Línea abierta (20), Red (23), Idioma (26), Fallos (22) y
+Preparar (8).
+
 ## Llamada real
 
 Tarea 5.4. **Pendiente:** hace falta una persona que escuche. Una llamada o videollamada en inglés de al
@@ -491,3 +530,11 @@ y Tiny. La mitad con auriculares y la mitad con altavoces.
 7. Con oídos, en una llamada real (tarea 5.4): «Audio durante la captura» y «Audio al terminar la captura».
    Están medidos, no escuchados. El 2026-11-20 el usuario oyó un vídeo durante una captura. La lista de lo
    que hay que mirar está arriba, en «Llamada real».
+8. De la traducción, en un Chrome con ventana: ver el panel con la traducción bajo cada línea y decidir si
+   molesta que la provisional se reescriba mientras se habla (la prueba del usuario, tarea 1.2 del change
+   `traduccion-en-vivo`).
+9. De la traducción, con el Wi-Fi apagado de verdad: «Sin conexión y sin el paquete» (BL-81) y «Sin conexión
+   con el paquete descargado». Están vistos con el proceso de red de Chrome en pausa y con su modo sin
+   conexión.
+10. De la traducción: alemán, italiano y portugués traduciendo en el panel. Están vistos como opciones de
+    los ajustes; del alemán se ha visto además que Chrome lo traduce en una página de la extensión.

@@ -99,6 +99,11 @@ original cubre y la hora. `tools/compare-delay.mjs` calcula, para cada palabra d
 momento en que hay a la vista una traducción que ya la incluye. Una pasada con Tiny; en la misma se leen
 el procesador y la memoria.
 
+Como quedó (2026-12-02): la hora se anota palabra a palabra en la lista que ya llevaba la versión de
+desarrollo, que sigue a cada palabra aunque el motor corrija la línea. Cuando se pinta una traducción, las
+palabras que su línea lleva dichas y aún no tenían ninguna reciben esa hora. `tools/compare-delay.mjs` solo
+resta la hora a la que se dijo cada palabra y cuenta: la que no llegó a tener traducción no cumple.
+
 ### D9 — Comprobación por grupos, no por tarea
 
 Pruebas automáticas para los módulos puros (cola, estado, idioma guardado, registro). Una pasada en Chrome
