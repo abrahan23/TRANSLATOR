@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
 import type { ModelSize } from '@/src/engine/types';
 import { MODEL_SIZES } from '@/src/model/catalog';
@@ -13,10 +13,25 @@ import {
   slowerWarning,
   type SizeAction,
 } from '@/src/settings/settings-state';
+import {
+  readinessRow,
+  readTargetLanguage,
+  saveTargetLanguage,
+  TARGET_CHOICES,
+  TARGET_NAMES,
+  watchTargetLanguage,
+} from '@/src/settings/target-language';
+import { createChromeTranslationEngine } from '@/src/translation/chrome/adapter';
+import { createTranslationController } from '@/src/translation/controller';
+import { translationOff } from '@/src/translation/status';
+import type { Readiness, TargetChoice } from '@/src/translation/types';
 
 // La descarga es la misma que usa el panel (design.md, D4): si una página ya está descargando un
 // tamaño, la otra se suma a esa descarga en vez de empezar otra.
 const store = createSharedModelStore();
+
+// El traductor que prepara «Preparar ahora» (design.md de `traduccion-en-vivo`, D7). Aquí no traduce nada.
+const translator = createChromeTranslationEngine();
 
 const ACTION_LABELS: Record<SizeAction, string> = {
   download: 'Descargar ahora',
@@ -29,6 +44,52 @@ export default function App() {
   /** Cómo cancelar cada descarga pedida desde esta página. */
   const cancels = useRef(new Map<ModelSize, AbortController>());
   const capture = useRef<CaptureWatch | null>(null);
+  /** El idioma de destino elegido. `null`: todavía no se ha leído. */
+  const [language, setLanguage] = useState<TargetChoice | null>(null);
+  /** Lo que dice el navegador del traductor a ese idioma, sin preparar nada. */
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
+  /** Por dónde va un «Preparar ahora» pedido desde aquí. */
+  const [preparation, setPreparation] = useState(translationOff);
+  const [preparer] = useState(() =>
+    createTranslationController({
+      engine: translator,
+      queue: { setTranslator: () => undefined },
+      onStatus: setPreparation,
+    }),
+  );
+
+  useEffect(() => {
+    void readTargetLanguage().then((choice) => setLanguage((current) => current ?? choice));
+    return watchTargetLanguage(setLanguage);
+  }, []);
+
+  useEffect(() => {
+    // Con cada idioma se empieza de cero: lo preparado para el anterior no cuenta.
+    preparer.disable();
+    setReadiness(null);
+    if (language === null || language === 'off') return;
+    let current = true;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      void translator.check(language).then((answer) => current && setReadiness(answer));
+    };
+    check();
+    // El panel puede haberlo preparado mientras tanto: se vuelve a mirar al volver a esta pestaña.
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      current = false;
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [language, preparer]);
+
+  async function chooseLanguage(choice: TargetChoice) {
+    // Como con el tamaño: una captura puede haber empezado sin que esta página lo haya visto aún.
+    if (await capture.current?.checkNow()) return;
+    await saveTargetLanguage(choice);
+    setLanguage(choice);
+  }
 
   useEffect(() => {
     // Lo que se muestra como descargado es lo que hay de verdad en la caché del modelo.
@@ -81,6 +142,7 @@ export default function App() {
   }
 
   const warning = slowerWarning(state);
+  const translatorRow = readinessRow(language, readiness, preparation);
 
   return (
     <main className="settings">
@@ -134,6 +196,43 @@ export default function App() {
             {warning}
           </p>
         )}
+      </section>
+      <section>
+        <h2>Traducción</h2>
+        <p className="hint">
+          Idioma al que se traduce lo que se dice en la llamada. Se traduce en este ordenador; la primera vez que
+          se usa un idioma, Chrome descarga su paquete.
+        </p>
+        {state.capturing && (
+          <p className="capturing" role="status">
+            Hay una transcripción en marcha. Para cambiar el idioma, detenla primero.
+          </p>
+        )}
+        <ul className="languages">
+          {TARGET_CHOICES.map((choice) => (
+            <li key={choice}>
+              <div className="size">
+                <label>
+                  <input
+                    type="radio"
+                    name="target-language"
+                    value={choice}
+                    checked={language === choice}
+                    disabled={state.capturing || language === null}
+                    onChange={() => void chooseLanguage(choice)}
+                  />
+                  <span className="name">{TARGET_NAMES[choice]}</span>
+                </label>
+                {language === choice && translatorRow.text && <span className="status">{translatorRow.text}</span>}
+                {language === choice && choice !== 'off' && translatorRow.canPrepare && (
+                  <button type="button" onClick={() => preparer.prepare(choice)}>
+                    Preparar ahora
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

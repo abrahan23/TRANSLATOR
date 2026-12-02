@@ -16,9 +16,12 @@ Versión mínima, para comprobar que la pieza principal funciona de punta a punt
   Small o Medium y descargar el modelo antes de la llamada; el panel transcribe con el elegido.
 - Si el modelo no está guardado, «Iniciar» lo descarga: el panel muestra cuánto lleva, se puede
   cancelar y, al terminar, la transcripción empieza sola.
-- Traduce al español cada línea en cuanto se cierra, con el traductor integrado de Chrome. Falta
-  traducir la línea que todavía se está diciendo, elegir otro idioma de destino y los avisos de
-  fallo con reintento.
+- Traduce con el traductor integrado de Chrome: la línea que se está diciendo, mientras se alarga,
+  y cada línea en cuanto se cierra. El idioma de destino se elige en los ajustes: español (el
+  inicial), francés, alemán, italiano, portugués o «Sin traducción». Solo el español y el francés
+  están probados. Si la traducción no se puede preparar o se detiene, el panel lo avisa y ofrece
+  «Reintentar la traducción»; la transcripción sigue.
+- Falta medir el retardo de la traducción y el repaso final de este paso (tareas 3.1 a 3.3).
 - Todavía no hay contexto técnico ni captura del micrófono.
 - Los avisos están en español: los de la pestaña (página del navegador, pestaña cerrada, extensión
   sin activar en ella) y los del modelo (descarga que no se completa, con «Reintentar»; modelo
@@ -31,8 +34,8 @@ y, para la traducción, [openspec/changes/traduccion-en-vivo/tasks.md](openspec/
 
 - Google Chrome 116 o posterior (probado con Chrome 157 y 158 en macOS, Apple M1).
 - Para la traducción, Chrome 138 o posterior, de escritorio: usa el traductor integrado de Chrome
-  (probado con Chrome 158). La primera vez Chrome descarga el paquete del idioma, unos 100 MB para
-  inglés → español; después no vuelve a descargarlo.
+  (probado con Chrome 158). La primera vez que se usa un idioma, Chrome descarga su paquete, unos
+  100 MB para inglés → español; después no vuelve a descargarlo.
 - Node.js 22 o posterior, con npm.
 - Conexión a internet la primera vez que se usa cada tamaño: se descarga el modelo de voz (51 MB
   con Tiny) desde `download.moonshine.ai` y queda guardado en el navegador. Después funciona sin
@@ -72,10 +75,18 @@ Después de volver a compilar, pulsa el botón de recargar de la extensión en `
    en normal cuando queda cerrada. La pestaña se sigue oyendo. Mientras se captura, el panel lo
    avisa arriba y recuerda que se transcribe en este ordenador y no se envía a ningún sitio.
 
-   Debajo de cada línea cerrada aparece su traducción al español, en azul. La primera vez, el panel
-   dice «Preparando la traducción…» o «Descargando la traducción: N %» mientras Chrome descarga el
-   paquete del idioma. La transcripción no espera: las líneas que ya estén escritas se traducen en
-   cuanto el traductor está listo.
+   Debajo de cada línea aparece su traducción al idioma elegido en los ajustes (español, si no se
+   ha elegido otro; con «Sin traducción», solo el texto original). La de la línea que se está diciendo va
+   en gris y cursiva, como su original, y cambia mientras la frase se alarga; cuando la línea se
+   cierra, queda su traducción definitiva, en azul. La primera vez, el panel dice «Preparando la
+   traducción…» o «Descargando la traducción: N %» mientras Chrome descarga el paquete del idioma.
+   La transcripción no espera: las líneas que ya estén escritas se traducen en cuanto el traductor
+   está listo.
+
+   Si la traducción no se puede preparar (la primera vez hace falta conexión para descargar el
+   paquete; el panel avisa si pasan 30 segundos sin noticias de la descarga) o deja de responder a
+   mitad de una llamada, el panel lo dice y ofrece «Reintentar la traducción». El texto original
+   sigue apareciendo y, al reintentar, las líneas que se quedaron sin traducir reciben la suya.
 5. La vista sigue al texto nuevo. Si subes a releer, deja de moverse y aparece el botón «Ir al
    texto más reciente» para volver al final.
 6. Si el ordenador no puede transcribir al ritmo de la llamada (más de 3 segundos de retraso durante
@@ -122,7 +133,16 @@ en el icono de TRANSLATOR → «Opciones».
   lleva, se puede cancelar y, si no se completa, lo explica y ofrece «Reintentar». Si pasan 30
   segundos sin que llegue nada del servidor, la da por no completada. Si se pulsa «Iniciar» en el
   panel mientras tanto, el panel se suma a esa descarga en vez de empezar otra.
-- Mientras hay una transcripción en marcha no se puede cambiar el tamaño: hay que detenerla primero.
+- **Idioma de la traducción:** español, francés, alemán, italiano, portugués o «Sin traducción».
+  Lo elegido se guarda en este ordenador y es español mientras no se elija otro. Vale a partir de la
+  siguiente captura; el texto ya traducido se queda en el idioma en que se tradujo. Con «Sin
+  traducción» no se prepara ni se descarga ningún traductor.
+- **«Preparar ahora»** aparece junto al idioma elegido cuando Chrome todavía no tiene su traductor
+  listo («Sin preparar»): lo descarga sin esperar a la llamada y pasa a «Preparado». Chrome puede
+  decir «Sin preparar» de un paquete que ya está en el ordenador si esta extensión aún no lo ha
+  usado; en ese caso, prepararlo es inmediato.
+- Mientras hay una transcripción en marcha no se puede cambiar el tamaño ni el idioma: hay que
+  detenerla primero.
 
 ## Privacidad
 
@@ -136,9 +156,10 @@ en el icono de TRANSLATOR → «Opciones».
 - Además del modelo de voz, lo único que la extensión guarda es el tamaño elegido y, mientras Chrome
   sigue abierto, qué pestaña es la de la llamada (su número y su título).
 - En la consola del panel la extensión anota qué pasa y cuánto dura, para diagnosticar fallos. Por
-  ejemplo: `[TRANSLATOR] ended reason=stopped seconds=17.9 captureSeconds=17.1 textUpdates=21
-  fragments=7`. Son tipos de evento, motivos de una lista cerrada y números: nunca texto. Una
-  prueba automática comprueba que nada más escribe en la consola.
+  ejemplo: `[TRANSLATOR] ended reason=stopped seconds=52.3 captureSeconds=51.8 textUpdates=98
+  fragments=18 translatedLines=17`. De la traducción anota cuándo se prepara, por qué falla y
+  cuántas líneas traduce. Son tipos de evento, motivos de una lista cerrada y números: nunca texto,
+  ni el original ni el traducido. Una prueba automática comprueba que nada más escribe en la consola.
 
 ## Cómo funciona
 
@@ -195,8 +216,8 @@ La versión normal no contiene esa lista de palabras, y una prueba automática l
 | `src/audio/` | Captura del audio de la pestaña y captura única: el bloqueo que el panel toma al pulsar «Iniciar», y cómo saben los ajustes y los demás paneles si hay una captura en marcha. |
 | `src/model/` | Modelo de voz: tabla de los tres tamaños, descarga cancelable, qué hay guardado, descarga única compartida entre el panel y los ajustes, y textos de una descarga que no se completa. |
 | `src/panel/` | Pestaña objetivo, secuencia de «Iniciar» (comprobaciones, descarga del modelo si falta, motor y captura, por ese orden), estado del panel (por dónde va esa secuencia y qué texto hay a la vista), avisos de la captura (por qué no se puede empezar y por qué ha terminado), estimación del retardo, con el aviso de que el ordenador no da abasto, y registro de diagnóstico (lo único que escribe en la consola; nunca texto). |
-| `src/translation/` | Traducción: interfaz propia del traductor, adaptador del traductor integrado de Chrome, cola que traduce las líneas cerradas en orden y de una en una, y lo que el panel dice mientras el traductor se prepara. |
-| `src/settings/` | Tamaño de modelo elegido (se guarda en este ordenador y es Tiny mientras no se elija otro) y lo que muestra la página de ajustes en cada momento. |
+| `src/translation/` | Traducción: interfaz propia del traductor, adaptador del traductor integrado de Chrome, cola que traduce de una en una (primero las líneas cerradas, en orden; de la línea abierta, solo su último texto; un fallo se reintenta una vez y, si sigue, la cola se para sin perder líneas), quién prepara el traductor y lo reintenta, y lo que el panel dice mientras el traductor se prepara. |
+| `src/settings/` | Tamaño de modelo e idioma de destino elegidos (se guardan en este ordenador; Tiny y español mientras no se elija otra cosa) y lo que muestra la página de ajustes en cada momento. |
 | `src/dev/` | Lista de palabras con su hora de aparición. Solo entra en la versión de desarrollo. |
 | `tools/` | Medición del retardo: audio de referencia, página que lo reproduce y comparación. También el recorte de la frase de calentamiento. |
 | `docs/` | Resultados de las comprobaciones y mediciones ([medicion.md](docs/medicion.md)) y lista de escenarios recorridos a mano en Chrome ([qa-manual.md](docs/qa-manual.md)). |

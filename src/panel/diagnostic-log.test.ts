@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Fragment } from '@/src/engine/types';
-import { createDiagnosticLog } from './diagnostic-log';
+import { createDiagnosticLog, type TranslationDiagnostic } from './diagnostic-log';
 import type { PanelEnd, PanelEvent } from './panel-state';
 
 /** Un registro con el reloj y la consola simulados. */
@@ -17,6 +17,9 @@ function setup() {
     },
     feed(...events: PanelEvent[]) {
       for (const event of events) log.observe(event);
+    },
+    translation(...events: TranslationDiagnostic[]) {
+      for (const event of events) log.translation(event);
     },
   };
 }
@@ -74,7 +77,7 @@ describe('lo que anota', () => {
       '[TRANSLATOR] start',
       '[TRANSLATOR] capture-started seconds=0.4',
       '[TRANSLATOR] stop',
-      '[TRANSLATOR] ended reason=stopped seconds=60.5 captureSeconds=60.1 textUpdates=4 fragments=3',
+      '[TRANSLATOR] ended reason=stopped seconds=60.5 captureSeconds=60.1 textUpdates=4 fragments=3 translatedLines=0',
     ]);
   });
 
@@ -144,7 +147,7 @@ describe('lo que anota', () => {
     expect(kit.lines.slice(-3)).toEqual([
       '[TRANSLATOR] start',
       '[TRANSLATOR] capture-started seconds=0.3',
-      '[TRANSLATOR] ended reason=stopped seconds=2.3 captureSeconds=2.0 textUpdates=0 fragments=0',
+      '[TRANSLATOR] ended reason=stopped seconds=2.3 captureSeconds=2.0 textUpdates=0 fragments=0 translatedLines=0',
     ]);
   });
 
@@ -156,7 +159,7 @@ describe('lo que anota', () => {
     kit.wait(1_000);
     kit.feed(ended({ reason: 'stopped' }));
     expect(kit.lines.at(-1)).toBe(
-      '[TRANSLATOR] ended reason=stopped seconds=1.0 captureSeconds=1.0 textUpdates=0 fragments=0',
+      '[TRANSLATOR] ended reason=stopped seconds=1.0 captureSeconds=1.0 textUpdates=0 fragments=0 translatedLines=0',
     );
   });
 
@@ -273,6 +276,98 @@ describe('nunca texto', () => {
       const [prefix, type, ...fields] = line.split(' ');
       expect(prefix).toBe('[TRANSLATOR]');
       expect(type).toMatch(/^(start|download-started|download-done|capture-started|stop|ended)$/);
+      for (const field of fields) {
+        const [key, value, ...rest] = field.split('=');
+        expect(rest).toEqual([]);
+        expect(key).toMatch(/^[a-zA-Z]+$/);
+        expect(/^\d+(\.\d)?$/.test(value ?? '') || WORDS.has(value ?? '')).toBe(true);
+      }
+    }
+  });
+});
+
+describe('registro de diagnóstico: la traducción', () => {
+  const SENTENCES = ['Good morning everyone.', 'Buenos días a todos.', 'Um, well, does anybody'];
+  /** Ninguna palabra de esas frases aparece en lo anotado. */
+  function expectNoneOf(sentences: string[], lines: string[]) {
+    const written = lines.join('\n').toLowerCase();
+    for (const token of sentences.join(' ').toLowerCase().match(/[a-záéíóúñ]{3,}/g) ?? []) {
+      expect(written).not.toContain(token);
+    }
+  }
+
+  it('anota cuándo se prepara, cuánto tarda y si hubo descarga', () => {
+    const kit = setup();
+    kit.feed({ type: 'start' });
+    kit.translation({ type: 'preparing' });
+    kit.wait(3_456);
+    kit.translation({ type: 'ready', downloaded: true });
+    expect(kit.lines).toEqual([
+      '[TRANSLATOR] start',
+      '[TRANSLATOR] translation-preparing',
+      '[TRANSLATOR] translation-ready seconds=3.5 downloaded=1',
+    ]);
+  });
+
+  it('sin descarga lo dice con un cero', () => {
+    const kit = setup();
+    kit.translation({ type: 'preparing' }, { type: 'ready', downloaded: false });
+    expect(kit.lines.at(-1)).toBe('[TRANSLATOR] translation-ready seconds=0.0 downloaded=0');
+  });
+
+  it('anota por qué no hay traducción, con una palabra de la lista', () => {
+    const kit = setup();
+    for (const reason of ['unsupported', 'unavailable', 'failed', 'stalled', 'stopped'] as const) {
+      kit.translation({ type: 'failed', reason });
+    }
+    expect(kit.lines).toEqual([
+      '[TRANSLATOR] translation-failed reason=unsupported',
+      '[TRANSLATOR] translation-failed reason=unavailable',
+      '[TRANSLATOR] translation-failed reason=failed',
+      '[TRANSLATOR] translation-failed reason=stalled',
+      '[TRANSLATOR] translation-failed reason=stopped',
+    ]);
+  });
+
+  it('cuenta las líneas traducidas de cada captura, sin una línea de registro por cada una', () => {
+    const kit = setup();
+    kit.feed({ type: 'start' }, { type: 'capture-started' });
+    kit.translation({ type: 'line' }, { type: 'line' }, { type: 'line' });
+    kit.feed({ type: 'stop' }, ended({ reason: 'stopped' }));
+    expect(kit.lines).toHaveLength(4);
+    expect(kit.lines.at(-1)).toContain('fragments=0 translatedLines=3');
+    // La captura siguiente empieza su cuenta de cero.
+    kit.feed({ type: 'start' }, { type: 'capture-started' });
+    kit.translation({ type: 'line' });
+    kit.feed({ type: 'stop' }, ended({ reason: 'stopped' }));
+    expect(kit.lines.at(-1)).toContain('translatedLines=1');
+  });
+
+  it('se anota también sin ninguna captura en marcha (un reintento después de «Detener»)', () => {
+    const kit = setup();
+    kit.translation({ type: 'preparing' }, { type: 'failed', reason: 'failed' }, { type: 'line' });
+    expect(kit.lines).toEqual(['[TRANSLATOR] translation-preparing', '[TRANSLATOR] translation-failed reason=failed']);
+  });
+
+  it('nada de lo que traiga de más un evento sale, y un motivo que no es de la lista sale como «unknown»', () => {
+    const kit = setup();
+    const sneaky = (event: unknown) => event as TranslationDiagnostic;
+    kit.feed({ type: 'start' }, { type: 'capture-started' });
+    kit.translation(
+      sneaky({ type: 'preparing', text: SENTENCES[0] }),
+      sneaky({ type: 'ready', downloaded: SENTENCES[1], text: SENTENCES[2] }),
+      sneaky({ type: 'failed', reason: SENTENCES[0] }),
+      sneaky({ type: 'line', text: SENTENCES[1], translation: SENTENCES[2] }),
+      sneaky({ type: SENTENCES[0] }),
+    );
+    kit.feed({ type: 'stop' }, ended({ reason: 'stopped' }));
+    expectNoneOf(SENTENCES, kit.lines);
+    expect(kit.lines).toContain('[TRANSLATOR] translation-failed reason=unknown');
+    expect(kit.lines).toContain('[TRANSLATOR] translation-ready seconds=0.0 downloaded=0');
+    for (const line of kit.lines) {
+      const [prefix, type, ...fields] = line.split(' ');
+      expect(prefix).toBe('[TRANSLATOR]');
+      expect(type).toMatch(/^(start|capture-started|stop|ended|translation-(preparing|ready|failed))$/);
       for (const field of fields) {
         const [key, value, ...rest] = field.split('=');
         expect(rest).toEqual([]);

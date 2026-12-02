@@ -1,3 +1,4 @@
+import type { TranslationLogEvent } from '@/src/translation/controller';
 import type { PanelEvent } from './panel-state';
 
 // Registro de diagnóstico (design.md, D13): el único sitio de la extensión que escribe en la consola.
@@ -5,6 +6,8 @@ import type { PanelEvent } from './panel-state';
 // Nunca texto (spec `transcripcion-en-vivo`, «La transcripción no se conserva fuera del panel»): de los
 // eventos de texto solo cuenta cuántos llegan, y de un fin solo anota su motivo, que es una palabra de
 // una lista cerrada. Una línea se compone solo del tipo de evento, de esas palabras y de números.
+// De la traducción (spec `traduccion-en-vivo`, «El texto no sale del ordenador al traducir») anota lo
+// mismo: cuándo se prepara, por qué falla y cuántas líneas se traducen.
 
 const PREFIX = '[TRANSLATOR]';
 
@@ -25,6 +28,11 @@ const WORDS: ReadonlySet<string> = new Set([
   'server',
   'interrupted',
   'storage',
+  // Por qué no hay traducción (`TranslationFailure`, o `stalled` si la preparación no da noticias).
+  'unsupported',
+  'unavailable',
+  'failed',
+  'stalled',
 ]);
 
 /** Una palabra de la lista, o `unknown`: nada que venga de fuera sale tal cual. */
@@ -59,9 +67,14 @@ const browserConsole: DiagnosticLogEnvironment = {
   write: (line) => console.info(line),
 };
 
+/** Lo que el registro ve de la traducción: su preparación, sus fallos y cada línea definitiva traducida. */
+export type TranslationDiagnostic = TranslationLogEvent | { type: 'line' };
+
 export interface DiagnosticLog {
   /** Ve pasar cada evento del panel y anota lo que toca. */
   observe(event: PanelEvent): void;
+  /** Lo mismo con la traducción, que va aparte de la captura. */
+  translation(event: TranslationDiagnostic): void;
 }
 
 /** Las cuentas de lo que hay en marcha desde «Iniciar». */
@@ -72,10 +85,12 @@ interface Run {
   captureStartedMs: number | null;
   textUpdates: number;
   fragments: number;
+  translatedLines: number;
 }
 
 export function createDiagnosticLog(environment: DiagnosticLogEnvironment = browserConsole): DiagnosticLog {
   let run: Run | null = null;
+  let translationStartedMs: number | null = null;
 
   const write = (...parts: string[]) => environment.write([PREFIX, ...parts].join(' '));
 
@@ -90,6 +105,7 @@ export function createDiagnosticLog(environment: DiagnosticLogEnvironment = brow
           captureStartedMs: null,
           textUpdates: 0,
           fragments: 0,
+          translatedLines: 0,
         };
         write('start');
         return;
@@ -134,6 +150,7 @@ export function createDiagnosticLog(environment: DiagnosticLogEnvironment = brow
               `captureSeconds=${seconds(now - run.captureStartedMs)}`,
               `textUpdates=${run.textUpdates}`,
               `fragments=${run.fragments}`,
+              `translatedLines=${run.translatedLines}`,
             );
           }
           write('ended', ...parts);
@@ -142,6 +159,33 @@ export function createDiagnosticLog(environment: DiagnosticLogEnvironment = brow
         }
         default:
           // Lo demás («Limpiar», el cambio de pestaña o un evento que no se conoce) no se anota.
+          break;
+      }
+    },
+
+    translation(event) {
+      const now = environment.now();
+      // La traducción se puede preparar o reintentar sin ninguna captura en marcha: se anota igual.
+      switch (event.type) {
+        case 'preparing':
+          translationStartedMs = now;
+          write('translation-preparing');
+          break;
+        case 'ready':
+          write(
+            'translation-ready',
+            `seconds=${seconds(now - (translationStartedMs ?? now))}`,
+            `downloaded=${event.downloaded === true ? 1 : 0}`,
+          );
+          break;
+        case 'failed':
+          write('translation-failed', `reason=${word(event.reason)}`);
+          break;
+        case 'line':
+          // De cada línea traducida, solo que la hubo; se cuenta con las de su captura.
+          if (run) run.translatedLines += 1;
+          break;
+        default:
           break;
       }
     },

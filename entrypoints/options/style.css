@@ -62,7 +62,12 @@ body {
   font-weight: 600;
 }
 
-.sizes {
+.settings section + section {
+  margin-top: 28px;
+}
+
+.sizes,
+.languages {
   margin: 12px 0;
   padding: 0;
   list-style: none;
@@ -70,11 +75,13 @@ body {
   border-radius: 8px;
 }
 
-.sizes li {
+.sizes li,
+.languages li {
   padding: 8px 12px;
 }
 
-.sizes li + li {
+.sizes li + li,
+.languages li + li {
   border-top: 1px solid var(--border);
 }
 

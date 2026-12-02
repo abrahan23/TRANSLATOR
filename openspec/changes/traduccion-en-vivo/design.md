@@ -78,6 +78,12 @@ ofrece «Reintentar la traducción», que vuelve a crear el traductor y traduce 
 quedaron sin traducir. La captura no termina nunca por culpa de la traducción. El límite de 5 s es una
 elección, no una medida.
 
+Añadido al construirlo (tarea 2.2): si la preparación pasa 30 s sin noticias (ni progreso ni resultado),
+el panel avisa igual que si hubiera fallado, y la preparación sigue por detrás: si termina, la traducción
+empieza (con el paquete sin poder descargarse, Chrome deja la petición sin contestar). Los 30 s son otra
+elección. Una línea que vuelve a fallar con el traductor nuevo se queda sin traducción, para que una sola
+línea no bloquee a las demás. Al detenerse la traducción se quitan las provisionales que hubiera a la vista.
+
 ### D7 — Idioma de destino en los ajustes, con el mismo patrón que el tamaño del modelo
 
 `storage.local.targetLanguage`: `es`, `fr`, `de`, `it`, `pt` u `off`; un valor desconocido cuenta como

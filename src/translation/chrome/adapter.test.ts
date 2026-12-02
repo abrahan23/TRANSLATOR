@@ -181,4 +181,82 @@ describe('traductor de Chrome', () => {
     expect(chrome.created[0]!.translator.destroy).toHaveBeenCalledOnce();
     await expect(chrome.engine.translate('Hello')).rejects.toThrow();
   });
+
+  describe('con otro idioma', () => {
+    /** Un Chrome cuyas peticiones terminan cuando la prueba lo dice. */
+    function manualChrome() {
+      const requests: { target: string; translator: ChromeTranslator; finish(): void }[] = [];
+      const factory: ChromeTranslatorFactory = {
+        availability: vi.fn(async () => 'available'),
+        create: vi.fn(
+          (options) =>
+            new Promise<ChromeTranslator>((resolve) => {
+              const target = options.targetLanguage;
+              const translator = { translate: vi.fn(async (text: string) => `${target}:${text}`), destroy: vi.fn() };
+              requests.push({ target, translator, finish: () => resolve(translator) });
+            }),
+        ),
+      };
+      return { engine: createChromeTranslationEngine(factory, async () => undefined), requests };
+    }
+
+    it('pide a Chrome el idioma que toca', async () => {
+      const { engine, requests } = manualChrome();
+      const preparing = engine.prepare('fr', () => undefined);
+      expect(requests[0]!.target).toBe('fr');
+      requests[0]!.finish();
+      expect(await preparing).toEqual({ status: 'ready' });
+      expect(await engine.translate('hello')).toBe('fr:hello');
+    });
+
+    it('si se pide otro idioma antes de que termine el primero, se queda con el último pedido', async () => {
+      const { engine, requests } = manualChrome();
+      const spanish = engine.prepare('es', () => undefined);
+      const french = engine.prepare('fr', () => undefined);
+      // El francés termina antes, y el español, que ya no se quiere, después.
+      requests[1]!.finish();
+      expect(await french).toEqual({ status: 'ready' });
+      requests[0]!.finish();
+      expect(await spanish).toEqual({ status: 'failed', reason: 'failed' });
+      expect(requests[0]!.translator.destroy).toHaveBeenCalledOnce();
+      expect(requests[1]!.translator.destroy).not.toHaveBeenCalled();
+      expect(await engine.translate('hello')).toBe('fr:hello');
+    });
+
+    it('una preparación que termina después de liberarlo no deja ningún traductor', async () => {
+      const { engine, requests } = manualChrome();
+      const preparing = engine.prepare('es', () => undefined);
+      engine.dispose();
+      requests[0]!.finish();
+      expect(await preparing).toEqual({ status: 'failed', reason: 'failed' });
+      expect(requests[0]!.translator.destroy).toHaveBeenCalledOnce();
+      await expect(engine.translate('hello')).rejects.toThrow();
+    });
+  });
+
+  describe('saber si ya está preparado', () => {
+    it.each([
+      ['available', 'ready'],
+      ['downloadable', 'missing'],
+      ['downloading', 'missing'],
+      ['unavailable', 'unavailable'],
+      ['algo que no se conoce', 'missing'],
+    ])('si Chrome contesta «%s», es «%s»', async (answer, expected) => {
+      const { engine, factory } = fakeChrome(answer);
+      expect(await engine.check('fr')).toBe(expected);
+      expect(factory.availability).toHaveBeenCalledWith({ sourceLanguage: 'en', targetLanguage: 'fr' });
+      // Preguntar no prepara ni descarga nada.
+      expect(factory.create).not.toHaveBeenCalled();
+    });
+
+    it('sin traductor en el navegador, lo dice', async () => {
+      expect(await createChromeTranslationEngine(undefined).check('es')).toBe('unsupported');
+    });
+
+    it('si Chrome falla al contestar, cuenta como sin preparar', async () => {
+      const { engine, factory } = fakeChrome();
+      vi.mocked(factory.availability).mockRejectedValue(new Error('roto'));
+      expect(await engine.check('es')).toBe('missing');
+    });
+  });
 });

@@ -1070,6 +1070,123 @@ Sin comprobar todavía:
 - Sin conexión, los avisos de fallo con reintento (tarea 2.2) y otros idiomas de destino (tarea 2.3).
 - En un Chrome con ventana: lo prueba el usuario.
 
+## Traducción — la línea abierta (change `traduccion-en-vivo`, tarea 2.1)
+
+2026-12-01, Chrome 158 sin ventana, extensión compilada, Tiny, el paquete inglés → español ya descargado
+y el tramo 48–172 s del audio de referencia: una captura de algo más de un minuto, 21 líneas.
+
+| Qué se miró | Resultado |
+|---|---|
+| Recorrido de 20 comprobaciones | 20 de 20 |
+| Líneas con traducción provisional mientras estaban abiertas | 21 de 21 |
+| Textos distintos de las líneas abiertas que llegaron a tener su traducción a la vista | 95 de 95 |
+| Versiones de la traducción provisional en la línea más larga | 12 |
+| De un texto nuevo de la línea abierta a una traducción que ya lo incluye | mediana 15 ms, percentil 90 de 34 ms |
+| Del cierre de la línea a su traducción definitiva | mediana 12 ms, máximo 81 ms (21 líneas). La spec pide 0,5 s como mucho |
+| Llamadas al traductor en la captura | 225, siempre de una en una; mediana 12 ms, máximo 80 ms |
+
+El recorrido mira, además: que la traducción provisional va justo debajo de la línea abierta y con su
+mismo aspecto (gris y cursiva), y la definitiva en otro color y sin cursiva; que cada traducción
+provisional es la de un texto que esa línea tuvo (cada texto se tradujo aparte para comparar) y que nunca
+se enseña una más antigua después de otra más reciente; que la definitiva es la de la línea cerrada y ya no
+cambia; que después de la definitiva no vuelve a salir una provisional; y que con «Detener» la línea
+abierta se cierra, recibe su definitiva y no queda nada provisional.
+
+Un ejemplo de lo que se ve bajo una línea mientras se alarga: «Pero» → «producción de una producción de» →
+«Producción de mando a distancia.» → «La producción de control remoto para mí es eso.», y al cerrarse,
+«La producción de control remoto para mí es que,».
+
+Nota sobre la medición: en las dos primeras pasadas, la comprobación del cierre daba esperas de 0,5 a
+1,1 s en unas pocas líneas. Era un fallo del guion de prueba: cuando la definitiva tiene el mismo texto que
+la última provisional solo cambia el estilo, y el guion no vigilaba ese cambio. Con el guion corregido no
+aparece, y ninguna llamada al traductor pasó de 80 ms.
+
+Sin comprobar todavía: el retardo contra el objetivo de 2 s por palabra, y el procesador y la memoria con
+el traductor trabajando a este ritmo (tarea 3.1); y si tanta reescritura bajo la línea abierta molesta al
+leer, que solo lo puede decir una persona (para eso está el ajuste `PROVISIONAL_AFTER_MS`, BL-77).
+
+## Traducción — fallos y reintento (change `traduccion-en-vivo`, tarea 2.2)
+
+2026-12-01, Chrome 158 sin ventana, versión de desarrollo de la extensión, Tiny y el tramo 48–172 s del
+audio de referencia. Tres pasadas, cada una en un perfil con el modelo de voz guardado.
+
+| Pasada | Resultado | Lo que se vio |
+|---|---|---|
+| La conexión se corta al empezar la captura, perfil sin el paquete | 22 de 22 (con la del fallo forzado) | «Transcribiendo» a los 0,5 s de «Iniciar»; ahí se pone en pausa el proceso de red de ese Chrome. El panel dice «Preparando la traducción…» y, a los 30,1 s, «No se ha podido preparar la traducción. La primera vez hace falta conexión…», con «Reintentar la traducción». Mientras tanto se escriben 12 líneas, sin traducción |
+| Reintento con la conexión recuperada (misma pasada) | — | «Preparando…», «Descargando la traducción: 0 % … 99 %», y la primera traducción a los 3,5 s del clic. Las líneas escritas sin conexión reciben su traducción: 15 de 15 coinciden con la de su línea traducida aparte |
+| Fallo forzado a mitad de la captura (misma pasada) | — | El traductor empieza a rechazar todo: 2 intentos y, a los 0,26 s, «La traducción se ha detenido. El texto original sigue apareciendo.» y «Reintentar la traducción». En 8 s más no hay ningún otro intento, la captura sigue (2 líneas nuevas), las 15 traducciones que había se conservan y no queda ninguna provisional. Tras el reintento, todo traducido en 0,05 s; al final, 18 de 18 líneas con su traducción |
+| El paquete no se puede descargar desde el primer momento (`--disable-component-update`), perfil sin el paquete | 8 de 8 | La captura empieza a los 0,5 s; aviso a los 30,1 s; «Reintentar la traducción» lo intenta otra vez y vuelve a avisar a los 30,0 s; en 66 s de captura, 22 líneas de texto original |
+| Chrome dice que no hay traductor para ese idioma (forzado) | 7 de 7 | «La traducción no está disponible en este Chrome. El texto original sigue apareciendo.» nada más pulsar, sin botón de reintento; la captura sigue con normalidad |
+
+Lo que anotó el registro de diagnóstico en la primera pasada, entero:
+
+```text
+[TRANSLATOR] translation-preparing
+[TRANSLATOR] start
+[TRANSLATOR] capture-started seconds=0.5
+[TRANSLATOR] translation-failed reason=stalled
+[TRANSLATOR] translation-preparing
+[TRANSLATOR] translation-ready seconds=3.4 downloaded=1
+[TRANSLATOR] translation-failed reason=stopped
+[TRANSLATOR] translation-preparing
+[TRANSLATOR] translation-ready seconds=0.0 downloaded=0
+[TRANSLATOR] stop
+[TRANSLATOR] ended reason=stopped seconds=52.3 captureSeconds=51.8 textUpdates=98 fragments=18 translatedLines=17
+```
+
+(`translatedLines` es 17 y no 18 porque la última línea, la que cierra «Detener», se traduce cuando la
+captura ya ha terminado.)
+
+Dos cosas que salieron por el camino:
+
+- En un primer intento puse en pausa el proceso de red **antes** de «Iniciar». La traducción se portó
+  igual (aviso a los 30 s), pero el modelo de voz tampoco cargó («El modelo de voz no se ha podido
+  preparar», a los 15 s), así que no había captura que mirar. No he investigado por qué; con el modo sin
+  conexión de las herramientas de Chrome, el modelo sí carga (sección 5.3). Por eso el corte se hace al
+  empezar la captura, y por eso existe la pasada con `--disable-component-update`.
+- El registro anotaba `downloaded=0` después de una descarga, si el intento que terminaba no era el que
+  había enseñado el progreso. Corregido, con su prueba.
+
+Sin comprobar: un inicio de verdad sin conexión en un ordenador sin el paquete (BL-81). Lo comprobado son
+dos aproximaciones: la conexión cortada a los 0,5 s y un Chrome que no puede descargar el paquete. En las
+dos Chrome deja la petición sin contestar, y el aviso sale a los 30 s.
+
+## Traducción — el idioma de destino (change `traduccion-en-vivo`, tarea 2.3)
+
+2026-12-01, Chrome 158 sin ventana, versión de desarrollo, Tiny, en un perfil con el paquete inglés →
+español y sin el de francés. Dos pasadas del mismo recorrido; la segunda, 24 de 24. La primera dio 23 de
+26: tres comprobaciones estaban mal escritas en el guion (contaba como del panel los traductores que crea
+el propio guion para comparar, y leía los ajustes un instante antes de que se repintaran).
+
+| Qué se miró | Resultado |
+|---|---|
+| Sin haber elegido nada | Los ajustes marcan español y no hay nada guardado; del español dicen «Preparado». La captura sale en español: 5 de 5 traducciones coinciden con las de su línea y llevan `lang="es"` |
+| Con una captura en marcha | Las seis opciones de idioma quedan bloqueadas (y los tres tamaños), con «Hay una transcripción en marcha. Para cambiar el idioma, detenla primero.»; un clic sobre francés no cambia nada |
+| Elegir francés (primera pasada, con el paquete sin descargar) | Queda guardado; «Sin preparar» y «Preparar ahora». Al pulsarlo: «Preparando…» y, a los 2,5 s, «Preparado», sin botón. No llegó a enseñar porcentaje |
+| Captura con francés | 4 de 4 traducciones coinciden con las de su línea traducida aparte al francés, con `lang="fr"`. El panel solo dijo «Preparando la traducción…»: no tuvo que descargar nada. El texto de la captura anterior conserva sus traducciones en español |
+| «Sin traducción» | Queda guardado y los ajustes no dicen nada de ningún traductor. La captura transcribe (5 líneas), sin ninguna traducción provisional ni definitiva y sin aviso; el panel no pide ningún traductor, y el registro no anota ninguna preparación (`translatedLines=0`) |
+| Volver a español | La captura siguiente se traduce al español (3 de 3) |
+| Portugués, sin usar todavía | «Sin preparar» y «Preparar ahora» (no se descargó) |
+| Cerrar y abrir Chrome | Sigue elegido el portugués |
+
+Dos cosas que conviene saber:
+
+- Al volver a un idioma después de «Sin traducción», las 5 líneas de la captura hecha sin traducción se
+  tradujeron también (al español): la cola guarda lo que se queda sin traducir y lo traduce cuando vuelve a
+  haber traductor. Es el mismo mecanismo que traduce lo escrito antes de que el traductor esté listo; aquí
+  es una consecuencia que nadie ha pedido (BL-82).
+- «Preparar ahora» con el francés no enseñó «Descargando: N %». Es lo esperable si Chrome rechazó la
+  primera petición mientras instalaba el paquete (BL-80), pero en esta pasada no lo he comprobado.
+
+Sin comprobar: alemán, italiano y portugués traduciendo (solo se ha visto que se pueden elegir y que el
+portugués se recuerda), y todo ello en un Chrome con ventana.
+
+Pasada final del grupo 2 con la compilación de producción (la que carga el usuario), en un perfil con
+Tiny y el paquete de español: el recorrido de la línea abierta, 20 de 20 (del cierre a la definitiva,
+mediana 13 ms y máximo 45 ms; 221 llamadas al traductor, máximo 67 ms), y el del traductor no disponible,
+7 de 7. Los recorridos de la conexión cortada y del idioma se hicieron con la versión de desarrollo, que
+solo se diferencia en el botón «Copiar medición».
+
 ## Pendiente en un Chrome con ventana
 
 1. Cerrar el panel con su X durante una captura: el indicador de captura de la pestaña desaparece y el

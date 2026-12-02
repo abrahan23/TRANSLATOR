@@ -1068,8 +1068,9 @@ Opciones valoradas en su `design.md` (2026-11-30) que no se construyen tal cual 
 
 ### BL-77 — Traducir la línea abierta solo cuando lleva un rato abierta
 
-- **Estado:** Aplazada. Queda preparada como un ajuste del código (`PROVISIONAL_AFTER_MS`, D3), con valor
-  inicial 0: la línea abierta se traduce desde el primer cambio.
+- **Estado:** Aplazada. Está preparada como un ajuste del código (`PROVISIONAL_AFTER_MS` en
+  `src/translation/queue.ts`, D3), con valor 0: la línea abierta se traduce desde el primer cambio. La
+  espera está construida y con pruebas (2026-12-01), pero con otro valor no se ha visto en Chrome.
 - **Qué es:** esperar un tiempo (2 s, por ejemplo) antes de traducir una línea que sigue abierta.
 - **A favor:** menos reescritura: 50 de las 89 líneas medidas se cierran antes de 2 s y solo tendrían su
   traducción definitiva.
@@ -1107,4 +1108,41 @@ Opciones valoradas en su `design.md` (2026-11-30) que no se construyen tal cual 
 - **Qué queda:** por ese camino Chrome no avisa del progreso, así que el panel dice «Preparando la
   traducción…» sin porcentaje. Con una conexión lenta está sin comprobar: la espera es de 2 minutos como
   mucho mientras Chrome diga que sigue descargando.
-- **Cuándo retomarla:** en la tarea 2.2 (fallos y avisos), o si alguien lo ve con una conexión lenta.
+- **Después de la tarea 2.2 (2026-12-01):** por ese camino, como no hay avisos de progreso, a los 30 s
+  salta el aviso de «No se ha podido preparar la traducción» aunque Chrome siga descargando. Sería una
+  falsa alarma: la descarga sigue y, cuando termina, la traducción empieza sola. Sigue sin comprobar con
+  una conexión lenta (aquí la descarga tarda de 2 a 4 s).
+- **Cuándo retomarla:** si alguien lo ve con una conexión lenta.
+
+### BL-81 — Un inicio de verdad sin conexión, sin el paquete del idioma, está sin comprobar
+
+- **Estado:** Pendiente de comprobar (2026-12-01). No hay ningún fallo conocido.
+- **Qué es:** el escenario «Sin conexión y sin el paquete» de la spec se ha comprobado con dos
+  aproximaciones (tarea 2.2): la conexión cortada a los 0,5 s de «Iniciar» y un Chrome que no puede
+  descargar componentes. En las dos, Chrome deja sin contestar la petición del traductor y el panel avisa a
+  los 30 s. Falta verlo con el ordenador realmente sin red desde antes de pulsar.
+- **Por qué no se ha hecho:** en el Chrome de prueba, la única forma permitida de cortar la red a Chrome
+  entero (pausar su proceso de red) deja también sin cargar el modelo de voz si se hace antes de «Iniciar».
+  No se ha investigado por qué; con el modo sin conexión de las herramientas de Chrome el modelo carga.
+- **Qué podría pasar distinto:** que Chrome, sin red, rechace la petición enseguida en vez de dejarla
+  colgada. Ese camino también acaba en el mismo aviso, a los 3 s (probado con un traductor simulado y
+  forzando el rechazo en Chrome), pero no se ha visto con la red cortada de verdad.
+- **Cómo comprobarlo a mano:** un perfil de Chrome nuevo, descargar el modelo de voz, quitar la wifi y
+  pulsar «Iniciar»: tiene que transcribir y, en 30 s como mucho, avisar y ofrecer «Reintentar la
+  traducción».
+- **Elecciones sin medir:** los 30 s sin noticias antes de avisar y los 5 s de límite de cada traducción.
+
+### BL-82 — Lo capturado con «Sin traducción» se traduce al volver a elegir un idioma
+
+- **Estado:** Pendiente de decidir (2026-12-01). Visto en la tarea 2.3.
+- **Qué pasa:** la cola de traducción guarda las líneas que se quedan sin traducir y las traduce cuando
+  vuelve a haber traductor. Sirve para lo escrito antes de que el traductor esté listo y para lo que
+  esperó a «Reintentar la traducción». Por lo mismo, si se captura con «Sin traducción» y después se
+  elige un idioma y se pulsa «Iniciar», el texto de la captura anterior que siga en el panel también se
+  traduce (en la pasada de prueba, 5 líneas). Nadie lo ha pedido así; tampoco lo contrario.
+- **Lo mismo con un cambio de idioma:** lo que quedó sin traducir en una captura en francés saldría en el
+  idioma de la siguiente. Lo ya traducido no cambia.
+- **Opciones:** dejarlo (traducir lo que haya a la vista parece útil); o que «Sin traducción» y el cambio
+  de idioma descarten lo pendiente, para que cada captura quede como se hizo; o un botón «Traducir lo
+  anterior». Recomendación: dejarlo hasta que alguien lo use y opine.
+

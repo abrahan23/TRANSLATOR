@@ -1,4 +1,4 @@
-import type { PrepareFailure } from './types';
+import type { TranslationFailure } from './types';
 
 // Por dónde va la traducción (design.md de `traduccion-en-vivo`, D6). Es un estado aparte de la fase del
 // panel: la captura y el texto original no dependen de él.
@@ -10,7 +10,7 @@ export type TranslationStatus =
   /** Chrome está descargando el paquete del idioma. */
   | { status: 'downloading'; percent: number }
   | { status: 'ready' }
-  | { status: 'failed'; reason: PrepareFailure };
+  | { status: 'failed'; reason: TranslationFailure };
 
 export const translationOff: TranslationStatus = { status: 'off' };
 
@@ -34,13 +34,19 @@ export function withProgress(current: TranslationStatus, fraction: number): Tran
 
 const NOT_AVAILABLE_TEXT = 'La traducción no está disponible en este Chrome. El texto original sigue apareciendo.';
 
-const FAILURE_TEXT: Record<PrepareFailure, string> = {
+const FAILURE_TEXT: Record<TranslationFailure, string> = {
   unsupported: NOT_AVAILABLE_TEXT,
   unavailable: NOT_AVAILABLE_TEXT,
   failed:
     'No se ha podido preparar la traducción. La primera vez hace falta conexión para descargarla. ' +
     'El texto original sigue apareciendo.',
+  stopped: 'La traducción se ha detenido. El texto original sigue apareciendo.',
 };
+
+/** Si el panel ofrece «Reintentar la traducción». Cuando el navegador no tiene traductor, no serviría. */
+export function offersTranslationRetry(status: TranslationStatus): boolean {
+  return status.status === 'failed' && (status.reason === 'failed' || status.reason === 'stopped');
+}
 
 /** Lo que el panel dice de la traducción. Cuando funciona, nada: se ve en el propio texto. */
 export function translationStatusText(status: TranslationStatus): string | null {

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { holdCaptureLock, watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
 import { startTabCapture } from '@/src/audio/tab-capture';
@@ -24,11 +24,19 @@ import { createStartSequence } from '@/src/panel/start-sequence';
 import { targetTabText, trackTargetTab, type TargetTab, type TargetTabTracker } from '@/src/panel/target-tab';
 import { hasText } from '@/src/panel/transcript';
 import { readModelSize } from '@/src/settings/model-size';
+import { readTargetLanguage, watchTargetLanguage } from '@/src/settings/target-language';
 import { createChromeTranslationEngine } from '@/src/translation/chrome/adapter';
-import { finalLines, lineKey } from '@/src/translation/lines';
+import { createTranslationController } from '@/src/translation/controller';
+import {
+  finalLines,
+  lineKey,
+  openLines,
+  withoutProvisional,
+  type ShownTranslation,
+} from '@/src/translation/lines';
 import { createTranslationQueue } from '@/src/translation/queue';
-import { isPreparing, translationOff, translationStatusText, withProgress } from '@/src/translation/status';
-import { DEFAULT_TARGET_LANGUAGE } from '@/src/translation/types';
+import { offersTranslationRetry, translationOff, translationStatusText } from '@/src/translation/status';
+import { DEFAULT_TARGET_LANGUAGE, type TargetChoice, type TargetLanguage } from '@/src/translation/types';
 
 // La descarga es la misma que usa la página de ajustes (design.md, D4): si una página ya está
 // descargando un tamaño, la otra se suma a esa descarga en vez de empezar otra.
@@ -69,6 +77,22 @@ if (wordLog) Object.assign(globalThis, { translatorWordLog: wordLog });
 function testUpdateInterval(): number | undefined {
   const seconds = Number(localStorage.getItem('translator.updateIntervalSec'));
   return seconds > 0 ? seconds : undefined;
+}
+
+/** Una línea del texto original y, debajo, la traducción que haya de ella. */
+function Line(props: { text: string; open: boolean; translation: ShownTranslation | undefined }) {
+  const { text, open, translation } = props;
+  const classes = [open && 'provisional', translation && 'translated'].filter(Boolean).join(' ');
+  return (
+    <>
+      <p className={classes || undefined}>{text}</p>
+      {translation && (
+        <p className={translation.provisional ? 'translation draft' : 'translation'} lang={translation.lang}>
+          {translation.text}
+        </p>
+      )}
+    </>
+  );
 }
 
 export default function App() {
@@ -166,30 +190,63 @@ export default function App() {
   // La traducción (design.md de `traduccion-en-vivo`, D4 a D6) va aparte de la captura: su estado, la
   // cola que decide qué se traduce y la traducción de cada línea, por el nombre de la línea.
   const [translation, setTranslation] = useState(translationOff);
-  const [translations, setTranslations] = useState<Record<string, string>>({});
-  const [translationQueue] = useState(() =>
-    createTranslationQueue({
-      onTranslated: (key, text) => setTranslations((all) => ({ ...all, [key]: text })),
+  const [translations, setTranslations] = useState<Record<string, ShownTranslation>>({});
+  /** Lo elegido en los ajustes (D7), al día para tenerlo a mano en el clic. `null`: todavía no se ha leído. */
+  const targetChoice = useRef<TargetChoice | null>(null);
+  /** El idioma del traductor pedido: en el que están las traducciones que van llegando. */
+  const translatingTo = useRef<TargetLanguage>(DEFAULT_TARGET_LANGUAGE);
+  const [{ translationQueue, translationControl }] = useState(() => {
+    const queue = createTranslationQueue({
+      onTranslated(key, text) {
+        const lang = translatingTo.current;
+        diagnostics.translation({ type: 'line' });
+        setTranslations((all) => ({ ...all, [key]: { text, provisional: false, lang } }));
+      },
+      onProvisional(key, text) {
+        const lang = translatingTo.current;
+        setTranslations((all) => ({ ...all, [key]: { text, provisional: true, lang } }));
+      },
       onCleared: () => setTranslations({}),
-    }),
-  );
+      // El traductor no contesta: el panel lo avisa y ofrece reintentarlo. La captura sigue.
+      onFailed() {
+        setTranslations(withoutProvisional);
+        control.stopped();
+      },
+    });
+    const control = createTranslationController({
+      engine: translator,
+      queue,
+      onStatus: setTranslation,
+      onEvent: (event) => diagnostics.translation(event),
+    });
+    return { translationQueue: queue, translationControl: control };
+  });
 
   useEffect(() => {
-    // Cada línea que se cierra entra en la cola; si el traductor aún no está listo, espera en ella.
+    // Cada línea que se cierra entra en la cola; si el traductor aún no está listo, espera en ella. De
+    // las que siguen abiertas, la cola solo se queda con lo último que llevan dicho.
     translationQueue.setFinalLines(finalLines(state.transcript));
+    translationQueue.setOpenLines(openLines(state.transcript));
   }, [translationQueue, state.transcript]);
 
-  /** Prepara el traductor. Tiene que ser lo primero que haga el clic (D2). */
+  useEffect(() => {
+    void readTargetLanguage().then((choice) => (targetChoice.current ??= choice));
+    return watchTargetLanguage((choice) => (targetChoice.current = choice));
+  }, []);
+
+  /**
+   * Prepara el traductor al idioma elegido, si no lo está ya; con «Sin traducción», lo apaga. Tiene que
+   * ser lo primero que haga el clic (D2). Es también lo que hace «Reintentar la traducción».
+   */
   function prepareTranslation() {
-    // Una preparación en marcha o ya terminada vale para esta captura.
-    if (isPreparing(translation) || translation.status === 'ready') return;
-    setTranslation({ status: 'preparing' });
-    void translator
-      .prepare(DEFAULT_TARGET_LANGUAGE, (fraction) => setTranslation((current) => withProgress(current, fraction)))
-      .then((result) => {
-        if (result.status === 'ready') translationQueue.setTranslator((text) => translator.translate(text));
-        setTranslation(result);
-      });
+    const apply = (choice: TargetChoice) => {
+      if (choice === 'off') return translationControl.disable();
+      translatingTo.current = choice;
+      translationControl.prepare(choice);
+    };
+    if (targetChoice.current) apply(targetChoice.current);
+    // El panel acaba de abrirse y aún no ha leído los ajustes. El permiso del clic dura unos segundos.
+    else void readTargetLanguage().then(apply);
   }
 
   // Cada vez que el panel se repinta: llega texto, o un aviso de la cabecera aparece o desaparece y
@@ -296,6 +353,13 @@ export default function App() {
             {translationText}
           </p>
         )}
+        {offersTranslationRetry(translation) && (
+          <p>
+            <button type="button" className="retry-translation" onClick={prepareTranslation}>
+              Reintentar la traducción
+            </button>
+          </p>
+        )}
         <p className="notice">Solo se transcriben llamadas en inglés.</p>
         {wordLog && (
           <p>
@@ -314,7 +378,11 @@ export default function App() {
             <button
               type="button"
               className="redownload"
-              onClick={() => targetTab && void sequence.redownload(targetTab)}
+              onClick={() => {
+                if (!targetTab) return;
+                prepareTranslation();
+                void sequence.redownload(targetTab);
+              }}
               disabled={!canStart}
             >
               Volver a descargar
@@ -334,25 +402,18 @@ export default function App() {
           {!hasText(transcript) && <p className="placeholder">Aquí aparecerá el texto de la llamada.</p>}
           {transcript.captures.map((capture, index) => (
             <div className="capture" key={index}>
-              {capture.map((fragment) => {
-                const translated = translations[lineKey(index, fragment.id)];
-                return (
-                  <Fragment key={fragment.id}>
-                    <p className={translated === undefined ? undefined : 'translated'}>{fragment.text}</p>
-                    {translated !== undefined && (
-                      <p className="translation" lang={DEFAULT_TARGET_LANGUAGE}>
-                        {translated}
-                      </p>
-                    )}
-                  </Fragment>
-                );
-              })}
+              {capture.map((fragment) => (
+                <Line
+                  key={fragment.id}
+                  text={fragment.text}
+                  open={false}
+                  translation={translations[lineKey(index, fragment.id)]}
+                />
+              ))}
             </div>
           ))}
-          {transcript.provisional.map((fragment) => (
-            <p className="provisional" key={fragment.id}>
-              {fragment.text}
-            </p>
+          {openLines(transcript).map((line) => (
+            <Line key={line.key} text={line.text} open translation={translations[line.key]} />
           ))}
         </section>
         {!following && (

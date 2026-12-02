@@ -1,4 +1,4 @@
-import { SOURCE_LANGUAGE, type TranslationEngine } from '@/src/translation/types';
+import { SOURCE_LANGUAGE, type TargetLanguage, type TranslationEngine } from '@/src/translation/types';
 
 // Adaptador del traductor integrado de Chrome (design.md de `traduccion-en-vivo`, D1 y D2). Traduce en el
 // propio ordenador; la única descarga es la del paquete del idioma, que hace Chrome la primera vez.
@@ -42,6 +42,8 @@ export function createChromeTranslationEngine(
   wait: (ms: number) => Promise<void> = sleep,
 ): TranslationEngine {
   let translator: ChromeTranslator | null = null;
+  /** El idioma de la última preparación pedida. Una anterior a otro idioma, si termina después, no vale. */
+  let wanted: TargetLanguage | null = null;
 
   /**
    * Tras un rechazo: ¿acaba Chrome teniendo el paquete? La primera vez, Chrome rechaza la petición
@@ -58,8 +60,18 @@ export function createChromeTranslationEngine(
   }
 
   return {
+    async check(target) {
+      if (!factory) return 'unsupported';
+      const availability = await factory
+        .availability({ sourceLanguage: SOURCE_LANGUAGE, targetLanguage: target })
+        .catch(() => null);
+      if (availability === 'available') return 'ready';
+      return availability === 'unavailable' ? 'unavailable' : 'missing';
+    },
+
     async prepare(target, onProgress) {
       if (!factory) return { status: 'failed', reason: 'unsupported' };
+      wanted = target;
       const pair = { sourceLanguage: SOURCE_LANGUAGE, targetLanguage: target };
       const request = async (): Promise<ChromeTranslator | null> => {
         try {
@@ -86,6 +98,11 @@ export function createChromeTranslationEngine(
         if (outcome === 'available') created = await request();
         if (!created) return { status: 'failed', reason: 'failed' };
       }
+      if (wanted !== target) {
+        // Mientras tanto se ha pedido otro idioma, o ninguno: este traductor ya no hace falta.
+        created.destroy();
+        return { status: 'failed', reason: 'failed' };
+      }
       translator?.destroy();
       translator = created;
       return { status: 'ready' };
@@ -97,6 +114,7 @@ export function createChromeTranslationEngine(
     },
 
     dispose() {
+      wanted = null;
       translator?.destroy();
       translator = null;
     },

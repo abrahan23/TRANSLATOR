@@ -184,6 +184,12 @@ body {
   color: var(--accent);
 }
 
+/* La traducción de una línea que aún puede cambiar tiene el mismo aspecto provisional que su original. */
+.translation.draft {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .translation-status {
   color: var(--muted);
 }
