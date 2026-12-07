@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { watchCapture, type CaptureWatch } from '@/src/audio/capture-lock';
 import type { ModelSize } from '@/src/engine/types';
+import type { ContextStatus, ContextReadiness } from '@/src/context/types';
 import { MODEL_SIZES } from '@/src/model/catalog';
 import { createSharedModelStore } from '@/src/model/shared';
 import { readModelSize, saveModelSize, watchModelSize } from '@/src/settings/model-size';
@@ -14,6 +15,12 @@ import {
   type SizeAction,
 } from '@/src/settings/settings-state';
 import {
+  contextReadinessRow,
+  readContextEnabled,
+  saveContextEnabled,
+  watchContextEnabled,
+} from '@/src/settings/context';
+import {
   readinessRow,
   readTargetLanguage,
   saveTargetLanguage,
@@ -23,8 +30,11 @@ import {
 } from '@/src/settings/target-language';
 import { createChromeTranslationEngine } from '@/src/translation/chrome/adapter';
 import { createTranslationController } from '@/src/translation/controller';
+import { createChromeContextEngine } from '@/src/context/chrome/adapter';
+import { createContextController } from '@/src/context/controller';
 import { translationOff } from '@/src/translation/status';
 import type { Readiness, TargetChoice } from '@/src/translation/types';
+import { CONTEXT_PREPARE_STALL_MS, CONTEXT_GENERATE_TIMEOUT_MS } from '@/src/context/controller';
 
 // La descarga es la misma que usa el panel (design.md, D4): si una página ya está descargando un
 // tamaño, la otra se suma a esa descarga en vez de empezar otra.
@@ -58,10 +68,50 @@ export default function App() {
     }),
   );
 
+  // Contexto técnico (design.md de `contexto-tecnico`, D6)
+  const [contextEnabled, setContextEnabled] = useState<boolean | null>(null);
+  const [contextReadiness, setContextReadiness] = useState<import('@/src/context/types').ContextReadiness | null>(null);
+  const [contextPreparation, setContextPreparation] = useState<import('@/src/context/types').ContextStatus>({ status: 'off' });
+  const [contextController] = useState(() => {
+    const engine = createChromeContextEngine();
+    return createContextController({
+      engine,
+      onStatus: setContextPreparation,
+      onEvent: () => {},
+      prepareStallMs: CONTEXT_PREPARE_STALL_MS,
+      generateTimeoutMs: CONTEXT_GENERATE_TIMEOUT_MS,
+    });
+  });
+
   useEffect(() => {
     void readTargetLanguage().then((choice) => setLanguage((current) => current ?? choice));
     return watchTargetLanguage(setLanguage);
   }, []);
+
+  useEffect(() => {
+    void readContextEnabled().then((enabled) => setContextEnabled((current) => current ?? enabled));
+    return watchContextEnabled(setContextEnabled);
+  }, []);
+
+  useEffect(() => {
+    if (contextEnabled === null || !contextEnabled) return;
+    let current = true;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      void (globalThis as { LanguageModel?: any }).LanguageModel?.availability?.({
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      }).then((answer: string) => current && setContextReadiness(answer as any)).catch(() => current && setContextReadiness(null));
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      current = false;
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [contextEnabled, contextController]);
 
   useEffect(() => {
     // Con cada idioma se empieza de cero: lo preparado para el anterior no cuenta.
@@ -143,6 +193,7 @@ export default function App() {
 
   const warning = slowerWarning(state);
   const translatorRow = readinessRow(language, readiness, preparation);
+  const contextRow = contextReadinessRow(contextEnabled, contextReadiness, contextPreparation, state.capturing);
 
   return (
     <main className="settings">
@@ -232,6 +283,41 @@ export default function App() {
               </div>
             </li>
           ))}
+        </ul>
+      </section>
+      <section>
+        <h2>Contexto técnico</h2>
+        <p className="hint">
+          Cuando se detecta una pregunta técnica en la llamada, genera una explicación y puntos para responder,
+          usando el modelo de texto integrado de Chrome (Gemini Nano). El modelo se descarga una sola vez y
+          queda guardado en este ordenador. Requiere Chrome 138+, 22 GB libres en el perfil y 16 GB de RAM o
+          GPU con 4 GB+.
+        </p>
+        {state.capturing && (
+          <p className="capturing" role="status">
+            Hay una transcripción en marcha. Para activar o desactivar el contexto, detenla primero.
+          </p>
+        )}
+        <ul className="languages">
+          <li>
+            <div className="size">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={contextEnabled === true}
+                  disabled={state.capturing || contextEnabled === null}
+                  onChange={() => void (contextEnabled !== null && saveContextEnabled(!contextEnabled))}
+                />
+                <span className="name">Activar contexto técnico</span>
+              </label>
+              {contextEnabled !== null && contextRow.text && <span className="status">{contextRow.text}</span>}
+              {contextEnabled === true && contextRow.canDisable && contextPreparation.status === 'failed' && (
+                <button type="button" onClick={() => contextController.prepare()}>
+                  Reintentar el contexto
+                </button>
+              )}
+            </div>
+          </li>
         </ul>
       </section>
     </main>

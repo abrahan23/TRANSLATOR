@@ -1,5 +1,6 @@
 import type { TranslationLogEvent } from '@/src/translation/controller';
 import type { PanelEvent } from './panel-state';
+import type { ContextLogEvent } from '@/src/context/types';
 
 // Registro de diagnóstico (design.md, D13): el único sitio de la extensión que escribe en la consola.
 // Sigue lo que pasa entre «Iniciar» y el fin y lo anota con tipos de evento, recuentos y duraciones.
@@ -8,6 +9,7 @@ import type { PanelEvent } from './panel-state';
 // una lista cerrada. Una línea se compone solo del tipo de evento, de esas palabras y de números.
 // De la traducción (spec `traduccion-en-vivo`, «El texto no sale del ordenador al traducir») anota lo
 // mismo: cuándo se prepara, por qué falla y cuántas líneas se traducen.
+// Del contexto técnico anota lo mismo: cuándo se prepara, por qué falla y cuántas respuestas genera.
 
 const PREFIX = '[TRANSLATOR]';
 
@@ -33,6 +35,15 @@ const WORDS: ReadonlySet<string> = new Set([
   'unavailable',
   'failed',
   'stalled',
+  // Contexto técnico.
+  'preparing',
+  'ready',
+  'generating',
+  'generated',
+  'prepare-failed',
+  'generate-failed',
+  'timeout',
+  'error',
 ]);
 
 /** Una palabra de la lista, o `unknown`: nada que venga de fuera sale tal cual. */
@@ -70,11 +81,16 @@ const browserConsole: DiagnosticLogEnvironment = {
 /** Lo que el registro ve de la traducción: su preparación, sus fallos y cada línea definitiva traducida. */
 export type TranslationDiagnostic = TranslationLogEvent | { type: 'line' };
 
+/** Lo que el registro ve del contexto: su preparación, sus fallos y cada respuesta generada. */
+export type ContextDiagnostic = ContextLogEvent;
+
 export interface DiagnosticLog {
   /** Ve pasar cada evento del panel y anota lo que toca. */
   observe(event: PanelEvent): void;
   /** Lo mismo con la traducción, que va aparte de la captura. */
   translation(event: TranslationDiagnostic): void;
+  /** Lo mismo con el contexto técnico. */
+  context(event: ContextDiagnostic): void;
 }
 
 /** Las cuentas de lo que hay en marcha desde «Iniciar». */
@@ -184,6 +200,32 @@ export function createDiagnosticLog(environment: DiagnosticLogEnvironment = brow
         case 'line':
           // De cada línea traducida, solo que la hubo; se cuenta con las de su captura.
           if (run) run.translatedLines += 1;
+          break;
+        default:
+          break;
+      }
+    },
+
+    context(event) {
+      const now = environment.now();
+      switch (event.type) {
+        case 'preparing':
+          write('context-preparing');
+          break;
+        case 'ready':
+          write('context-ready', `downloaded=${event.downloaded === true ? 1 : 0}`);
+          break;
+        case 'prepare-failed':
+          write('context-prepare-failed', `reason=${word(event.reason)}`);
+          break;
+        case 'generating':
+          write('context-generating');
+          break;
+        case 'generated':
+          write('context-generated');
+          break;
+        case 'generate-failed':
+          write('context-generate-failed', `reason=${word(event.reason)}`);
           break;
         default:
           break;
