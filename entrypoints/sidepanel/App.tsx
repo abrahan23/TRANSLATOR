@@ -25,6 +25,7 @@ import { targetTabText, trackTargetTab, type TargetTab, type TargetTabTracker } 
 import { hasText } from '@/src/panel/transcript';
 import { readModelSize } from '@/src/settings/model-size';
 import { readTargetLanguage, watchTargetLanguage } from '@/src/settings/target-language';
+import { readContextEnabled, watchContextEnabled } from '@/src/settings/context';
 import { createChromeTranslationEngine } from '@/src/translation/chrome/adapter';
 import { createTranslationController } from '@/src/translation/controller';
 import {
@@ -37,6 +38,11 @@ import {
 import { createTranslationQueue } from '@/src/translation/queue';
 import { offersTranslationRetry, translationOff, translationStatusText } from '@/src/translation/status';
 import { DEFAULT_TARGET_LANGUAGE, type TargetChoice, type TargetLanguage } from '@/src/translation/types';
+import { createChromeContextEngine } from '@/src/context/chrome/adapter';
+import { createContextController } from '@/src/context/controller';
+import { createContextQueue } from '@/src/context/queue';
+import type { ContextStatus, ContextPrompt } from '@/src/context/types';
+import { CONTEXT_PREPARE_STALL_MS, CONTEXT_GENERATE_TIMEOUT_MS } from '@/src/context/controller';
 
 // La descarga es la misma que usa la página de ajustes (design.md, D4): si una página ya está
 // descargando un tamaño, la otra se suma a esa descarga en vez de empezar otra.
@@ -224,6 +230,83 @@ export default function App() {
     return { translationQueue: queue, translationControl: control };
   });
 
+  // Contexto técnico (design.md de `contexto-tecnico`, D3, D5, D6, D7)
+  const [contextEnabled, setContextEnabled] = useState<boolean | null>(null);
+  const [contextStatus, setContextStatus] = useState<ContextStatus>({ status: 'off' });
+  const [contextCard, setContextCard] = useState<{
+    question: string;
+    answer: string;
+    translation: string;
+    translating: boolean;
+    closed: boolean;
+  } | null>(null);
+  const [contextQueue] = useState(() => createContextQueue());
+  const [contextController] = useState(() => {
+    const engine = createChromeContextEngine();
+    return createContextController({
+      engine,
+      onStatus: setContextStatus,
+      onEvent: (event) => diagnostics.context?.(event),
+      prepareStallMs: CONTEXT_PREPARE_STALL_MS,
+      generateTimeoutMs: CONTEXT_GENERATE_TIMEOUT_MS,
+    });
+  });
+
+  useEffect(() => {
+    void readContextEnabled().then((enabled) => setContextEnabled((current) => current ?? enabled));
+    return watchContextEnabled(setContextEnabled);
+  }, []);
+
+  useEffect(() => {
+    if (!contextEnabled || contextStatus.status !== 'ready') return;
+    // Preparar el modelo de contexto al iniciar la captura
+    contextController.prepare();
+  }, [contextEnabled, contextStatus.status]);
+
+  /**
+   * Procesa una pregunta técnica y genera la respuesta.
+   */
+  async function processContextQuestion(prompt: ContextPrompt) {
+    if (contextStatus.status !== 'ready') return;
+    const generator = contextController.generate(prompt);
+    if (!generator) {
+      contextQueue.stopGenerating();
+      return;
+    }
+    contextQueue.startGenerating();
+    setContextCard({ question: prompt.question, answer: '', translation: '', translating: true, closed: false });
+
+    try {
+      for await (const chunk of generator) {
+        setContextCard((prev) => prev ? { ...prev, answer: prev.answer + chunk } : null);
+      }
+      setContextCard((prev) => prev ? { ...prev, translating: false } : null);
+    } catch {
+      // Error silencioso: el controlador ya maneja el estado de fallo
+    } finally {
+      contextQueue.stopGenerating();
+    }
+  }
+
+  // Traducir la respuesta del contexto usando el traductor existente (D4)
+  useEffect(() => {
+    if (!contextCard || contextCard.translating || !contextCard.answer || !targetChoice.current || targetChoice.current === 'off') return;
+
+    const key = `context-${contextCard.question.slice(0, 50)}`;
+    translationQueue.setFinalLines([{ key, text: contextCard.answer }]);
+
+    // Esperar a que se traduzca
+    const checkTranslation = setInterval(() => {
+      const translated = translations[key];
+      if (translated && !translated.provisional) {
+        setContextCard((prev) => prev ? { ...prev, translation: translated.text } : null);
+        clearInterval(checkTranslation);
+      }
+    }, 50);
+
+    return () => clearInterval(checkTranslation);
+  }, [contextCard, targetChoice.current, translationQueue, translations]);
+
   useEffect(() => {
     // La medición anota cuándo queda pintada cada traducción (D8).
     wordLog?.translationsShown(Date.now());
@@ -236,25 +319,29 @@ export default function App() {
     translationQueue.setOpenLines(openLines(state.transcript));
   }, [translationQueue, state.transcript]);
 
+  // Contexto técnico: detectar preguntas en líneas cerradas y procesarlas (D2, D3)
+  useEffect(() => {
+    if (!contextEnabled || !contextQueue || contextStatus.status !== 'ready') return;
+    const closedLines = finalLines(state.transcript);
+    // Obtener líneas previas (3 últimas de capturas anteriores + fragmentos de la captura actual cerrados)
+    const allLines: string[] = closedLines.flatMap((l) => l.text);
+    for (const line of closedLines) {
+      if (contextQueue.isGenerating()) break;
+      if (contextQueue.hasWaiting()) {
+        const question = contextQueue.takeNext();
+        if (question) {
+          processContextQuestion(question.prompt);
+        }
+        break;
+      }
+      contextQueue.addClosedLine(line.text, Date.now(), allLines.slice(-3));
+    }
+  }, [contextEnabled, contextQueue, contextStatus.status, state.transcript]);
+
   useEffect(() => {
     void readTargetLanguage().then((choice) => (targetChoice.current ??= choice));
     return watchTargetLanguage((choice) => (targetChoice.current = choice));
   }, []);
-
-  /**
-   * Prepara el traductor al idioma elegido, si no lo está ya; con «Sin traducción», lo apaga. Tiene que
-   * ser lo primero que haga el clic (D2). Es también lo que hace «Reintentar la traducción».
-   */
-  function prepareTranslation() {
-    const apply = (choice: TargetChoice) => {
-      if (choice === 'off') return translationControl.disable();
-      translatingTo.current = choice;
-      translationControl.prepare(choice);
-    };
-    if (targetChoice.current) apply(targetChoice.current);
-    // El panel acaba de abrirse y aún no ha leído los ajustes. El permiso del clic dura unos segundos.
-    else void readTargetLanguage().then(apply);
-  }
 
   // Cada vez que el panel se repinta: llega texto, o un aviso de la cabecera aparece o desaparece y
   // cambia el alto de la zona del texto. Si la vista seguía al texto, sigue al final.
@@ -302,11 +389,36 @@ export default function App() {
   const canStart = targetTab !== null && !otherCapture;
   const starts = button.action === 'start' || button.action === 'retry';
 
+  /**
+   * Prepara el traductor al idioma elegido, si no lo está ya; con «Sin traducción», lo apaga. Tiene que
+   * ser lo primero que haga el clic (D2). Es también lo que hace «Reintentar la traducción».
+   */
+  function prepareTranslation() {
+    const apply = (choice: TargetChoice) => {
+      if (choice === 'off') return translationControl.disable();
+      translatingTo.current = choice;
+      translationControl.prepare(choice);
+    };
+    if (targetChoice.current) apply(targetChoice.current);
+    // El panel acaba de abrirse y aún no ha leído los ajustes. El permiso del clic dura unos segundos.
+    else void readTargetLanguage().then(apply);
+  }
+
   function onMainButton() {
-    if (button.action === 'stop') void sequence.stop();
+    if (button.action === 'stop') {
+      // Al detener, dejar terminar la respuesta del contexto si está generando (D7)
+      if (contextStatus.status === 'generating') {
+        // El controlador se encarga de terminar la generación; no llamamos a contextController.stopped()
+      }
+      void sequence.stop();
+    }
     else if (button.action === 'cancel-download') sequence.cancelDownload();
     else if (targetTab) {
       prepareTranslation();
+      // Preparar el modelo de contexto si está activado
+      if (contextEnabled && contextStatus.status === 'off') {
+        contextController.prepare();
+      }
       void sequence.start(targetTab);
     }
   }
@@ -333,7 +445,11 @@ export default function App() {
           <button
             type="button"
             className="clear"
-            onClick={() => dispatch({ type: 'clear' })}
+            onClick={() => {
+              dispatch({ type: 'clear' });
+              setContextCard(null);
+              contextQueue.clear();
+            }}
             disabled={!canClear(state)}
           >
             Limpiar
@@ -396,6 +512,18 @@ export default function App() {
             </button>
           </p>
         )}
+        {contextStatus.status === 'failed' && contextEnabled && (
+          <p className="context-error" role="alert">
+            {contextStatus.reason === 'stalled' ? 'El modelo de contexto no ha dado noticias.' :
+             contextStatus.reason === 'timeout' ? 'El modelo de contexto ha tardado demasiado en responder.' :
+             contextStatus.reason === 'error' ? 'Error en el modelo de contexto.' :
+             contextStatus.reason === 'stopped' ? 'El modelo de contexto se ha detenido.' :
+             'Error en el modelo de contexto.'}
+            <button type="button" onClick={() => contextController.prepare()}>
+              Reintentar el contexto
+            </button>
+          </p>
+        )}
         <details className="diagnostics">
           <summary>Diagnóstico</summary>
           <p className="delay">{delayText(delay)}</p>
@@ -407,6 +535,29 @@ export default function App() {
       <div className="transcript-area">
         <section className="transcript" ref={textBox} onScroll={onScroll}>
           {!hasText(transcript) && <p className="placeholder">Aquí aparecerá el texto de la llamada.</p>}
+          {contextCard && (
+            <div className="context-card">
+              <div className="context-header">
+                <span className="context-label">Contexto técnico</span>
+                <button type="button" className="context-close" onClick={() => setContextCard(null)}>
+                  ✕
+                </button>
+              </div>
+              <p className="context-question">{contextCard.question}</p>
+              <div className="context-answer">
+                {contextCard.answer}
+                {contextCard.translating && <span className="context-generating">…</span>}
+              </div>
+              {contextCard.translation && targetChoice.current && targetChoice.current !== 'off' && (
+                <p className="context-translation" lang={targetChoice.current}>
+                  {contextCard.translation}
+                </p>
+              )}
+              <p className="context-disclaimer">
+                Generado por un modelo en este ordenador. Puede equivocarse.
+              </p>
+            </div>
+          )}
           {transcript.captures.map((capture, index) => (
             <div className="capture" key={index}>
               {capture.map((fragment) => (

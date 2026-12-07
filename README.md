@@ -24,10 +24,15 @@ Versión mínima, para comprobar que la pieza principal funciona de punta a punt
 - La traducción va pegada al texto: en la medición del 2026-12-02, con Tiny, el 97 % de las palabras
   tiene una traducción a la vista como mucho 2 segundos después de decirse (ver
   [Medir el retardo](#medir-el-retardo)).
-- Todavía no hay contexto técnico ni captura del micrófono.
+- **Contexto técnico**: cuando se detecta una pregunta técnica en la llamada, el panel muestra una
+  tarjeta con la pregunta, una explicación breve y puntos para responder. Se genera con el modelo
+  de texto integrado de Chrome (Gemini Nano) en el propio ordenador. Viene desactivado; se activa
+  en los ajustes, donde se descarga el modelo con el progreso a la vista. La respuesta se escribe
+  en inglés y, si hay idioma de destino elegido, lleva su traducción debajo.
 - Los avisos están en español: los de la pestaña (página del navegador, pestaña cerrada, extensión
-  sin activar en ella) y los del modelo (descarga que no se completa, con «Reintentar»; modelo
-  guardado que no arranca, con «Volver a descargar»).
+  sin activar en ella), los del modelo de voz (descarga que no se completa, con «Reintentar»; modelo
+  guardado que no arranca, con «Volver a descargar») y los del contexto (modelo no disponible, fallo,
+  con «Reintentar el contexto»).
 
 Qué viene después y en qué orden: [openspec/changes/transcripcion-en-vivo/tasks.md](openspec/changes/transcripcion-en-vivo/tasks.md)
 y, para la traducción, [openspec/changes/traduccion-en-vivo/tasks.md](openspec/changes/traduccion-en-vivo/tasks.md).
@@ -145,6 +150,11 @@ en el icono de TRANSLATOR → «Opciones».
   usado; en ese caso, prepararlo es inmediato.
 - Mientras hay una transcripción en marcha no se puede cambiar el tamaño ni el idioma: hay que
   detenerla primero.
+- **Contexto técnico:** activado o desactivado (desactivado por defecto). Cuando se activa, si el
+  modelo no está descargado, se baja en los ajustes con el progreso a la vista (requiere Chrome 138+,
+  22 GB libres en el perfil, 16 GB de RAM o GPU con 4 GB+). La primera vez que se usa, Chrome
+  descarga el modelo; después queda guardado. «Reintentar el contexto» lo vuelve a intentar si falla.
+  Mientras hay una transcripción en marcha no se puede activar ni desactivar: hay que detenerla primero.
 
 ## Privacidad
 
@@ -152,6 +162,8 @@ en el icono de TRANSLATOR → «Opciones».
 - La única petición de red de la extensión es la descarga del modelo de voz, la primera vez.
 - La traducción la hace Chrome en este ordenador. Lo único que Chrome descarga para ella es el
   paquete del idioma, también la primera vez.
+- El contexto técnico lo genera el modelo de texto integrado de Chrome (Gemini Nano) en este
+  ordenador. Lo único que Chrome descarga para él es el modelo, la primera vez que se activa.
 - La extensión no pide permiso sobre ningún sitio web: solo `activeTab`, `tabCapture`, `sidePanel`
   y `storage`. Una prueba automática comprueba que esa lista no crece.
 - El texto transcrito vive en la página del panel: no se guarda ni se escribe en ningún registro.

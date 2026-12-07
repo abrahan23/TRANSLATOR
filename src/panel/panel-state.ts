@@ -117,6 +117,7 @@ export function reducePanel(state: PanelState, event: PanelEvent): PanelState {
 
     case 'clear':
       // Solo sin nada en marcha. El panel queda como recién abierto: sin texto y sin aviso.
+      // También limpia la tarjeta de contexto si la hubiera.
       return active ? state : initialPanel;
   }
 }
